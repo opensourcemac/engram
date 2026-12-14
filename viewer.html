@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<meta name="claude:search" content="A slowly turning 3D galaxy map of a personal knowledge base, where each note is a bright star surrounded by its ideas and a black hole opens a dashboard. Drag to orbit, click stars to read notes, replay how the notes grew over time, and ask questions answered from the notes. Also called a second brain, graph view or mind map.">
+<link rel="icon" href="__ICON_URI__">
+<style>
+@font-face{font-family:"Geist";font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,__GEIST__) format("woff2")}
+@font-face{font-family:"Geist Mono";font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,__GEIST_MONO__) format("woff2")}
+:root{--font:Geist,Inter,-apple-system,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace;--bg:#050506;--panel:#0f1011;--panel2:#161718;--line:#1d1e21;--line2:#2a2b2f;--ink:#f7f8f8;--soft:#d0d6e0;--dim:#8a8f98;--faint:#62666d;--amber:#f5a524;--orange:#f0833a;--green:#34d399;--blue:#3b82f6;--purple:#8b5cf6;--ease:cubic-bezier(.32,.72,0,1)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.5 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+canvas.grab{cursor:grabbing}canvas.point{cursor:pointer}
+::selection{background:rgba(255,255,255,.2)}
+*{scrollbar-width:thin;scrollbar-color:#2a2b2f transparent}
+.fade{opacity:0;animation:in 1.4s .6s var(--ease) forwards}
+@keyframes in{to{opacity:1}}
+
+/* top-left HUD */
+#hud{position:fixed;top:18px;left:22px;z-index:3;max-width:300px;pointer-events:none}
+#hud>*{pointer-events:auto}
+.title{font-size:12px;font-weight:600;letter-spacing:-.01em}
+.sub{font-size:10.5px;color:var(--faint)}
+#fps{font-variant-numeric:tabular-nums}
+.brandline{display:flex;align-items:center;gap:9px}
+.logo{width:26px;height:26px;flex:none;opacity:.95}
+
+/* time travel */
+#timebar{position:fixed;left:50%;bottom:60px;z-index:3;display:flex;align-items:center;gap:10px;width:min(520px,calc(100vw - 32px));padding:6px 10px;border-radius:12px;background:rgba(18,18,20,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.07);opacity:0;pointer-events:none;transform:translate(-50%,6px);transition:opacity .35s var(--ease),transform .45s var(--ease)}
+body.time #timebar{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+#timebar button{border:0;background:none;color:var(--dim);cursor:pointer;border-radius:8px;height:24px;padding:0 6px;display:grid;place-items:center;font-size:11px}
+#timebar button:hover{background:rgba(255,255,255,.08);color:#fff}
+#timebar svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#tRange{flex:1;-webkit-appearance:none;appearance:none;height:2px;background:rgba(255,255,255,.14);border-radius:2px;outline:none}
+#tRange::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 0 10px #fff;cursor:pointer}
+#tRange::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:#fff;cursor:pointer}
+#tDate{font:11px var(--mono);color:var(--soft);min-width:88px;text-align:right;font-variant-numeric:tabular-nums}
+#controls button.on{color:#fff;background:rgba(255,255,255,.1)}
+
+/* ask */
+.ans{margin-top:12px;border:1px solid var(--line2);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)}
+.ans h6{margin:0 0 6px;font:500 9.5px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--faint)}
+#ansText{font-size:13px;line-height:1.55;color:var(--soft)}
+#ansText a{color:#fff;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}
+.ans .chips{margin-top:10px}
+.ans a.chip{font-size:11.5px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--soft);cursor:pointer;text-decoration:none}
+#install{margin-left:6px}
+#install[hidden]{display:none}
+#greet{margin-top:26px;transition:opacity .6s var(--ease),transform .6s var(--ease)}
+#greet.hide{opacity:0;transform:translateY(-6px);pointer-events:none}
+#greet h1{margin:0 0 2px;font-size:22px;font-weight:510;letter-spacing:-.022em}
+#news{margin:14px 0 0;font-size:12px;color:var(--soft);line-height:1.45}
+#greet h5{margin:16px 0 6px;font:500 9.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.cu{display:grid;grid-template-columns:62px 1fr;gap:8px;font-size:11px;color:var(--soft);margin:3px 0;line-height:1.35;cursor:pointer}
+.cu b{font-weight:500;color:var(--dim);white-space:nowrap}.cu b.hot{color:var(--amber)}
+.cu:hover span{color:#fff}
+.pill{display:inline-flex;align-items:center;gap:6px;background:rgba(18,18,20,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:5px 14px;font-size:11.5px;color:var(--soft);cursor:pointer;transition:background .25s,border-color .25s,color .25s}
+.pill:hover{background:rgba(40,40,44,.85);border-color:rgba(255,255,255,.22);color:#fff}
+#back{display:none;margin-top:0}
+body.focus #back{display:inline-flex}
+body.focus .brandline{display:none}
+#homeBtn{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:3}
+#pagesBtn{position:fixed;top:16px;right:20px;z-index:3}
+
+/* labels in space */
+#labels{position:fixed;inset:0;pointer-events:none;z-index:2}
+.gl{position:absolute;left:0;top:0;text-align:center;pointer-events:auto;cursor:pointer;background:none;border:0;padding:4px 8px;white-space:nowrap;will-change:transform;transition:opacity .3s}
+.gl b{display:block;font-size:11.5px;font-weight:550;color:#fff;text-shadow:0 0 12px #000,0 0 4px #000}
+.gl small{display:block;font-size:9.5px;color:var(--dim);text-shadow:0 0 8px #000}
+.gl:hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.4)}
+#bhPill{position:absolute;left:0;top:0;pointer-events:auto;padding:3px 11px;font-size:10.5px;will-change:transform}
+
+/* controls */
+#controls{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;display:flex;gap:2px;padding:4px;border-radius:12px;background:rgba(18,18,20,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.07)}
+#controls button{width:28px;height:26px;border:0;background:none;border-radius:8px;color:var(--dim);cursor:pointer;display:grid;place-items:center;transition:background .2s,color .2s}
+#controls button:hover{background:rgba(255,255,255,.08);color:#fff}
+#controls svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+#tip{position:fixed;z-index:4;pointer-events:none;max-width:300px;padding:7px 10px;border-radius:8px;background:rgba(14,14,16,.82);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);opacity:0;transform:translateY(3px);transition:opacity .18s,transform .18s}
+#tip.on{opacity:1;transform:none}
+#tip b{display:block;font-size:11.5px;font-weight:550;line-height:1.35}
+#tip small{display:block;font-size:10.5px;color:var(--dim);margin-top:1px}
+
+/* panels */
+.panel{position:fixed;z-index:5;top:56px;right:20px;bottom:64px;width:min(440px,calc(100vw - 40px));background:rgba(15,16,17,.86);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid var(--line2);border-radius:14px;overflow:auto;opacity:0;transform:translateX(18px);pointer-events:none;transition:opacity .45s var(--ease),transform .55s var(--ease)}
+.panel.open{opacity:1;transform:none;pointer-events:auto}
+.x{position:sticky;top:0;float:right;width:26px;height:26px;border-radius:50%;border:0;background:rgba(255,255,255,.07);color:var(--dim);cursor:pointer;z-index:1;font-size:14px;line-height:1}
+.x:hover{background:rgba(255,255,255,.15);color:#fff}
+#pages{padding:16px 12px}
+#pages h3{margin:2px 8px 10px;font-size:15px;font-weight:550}
+.search{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:12.5px;padding:8px 12px;border-radius:10px;outline:none;transition:border-color .2s}
+.search:focus{border-color:var(--line2)}
+.search::placeholder{color:var(--faint)}
+#plist h4{margin:16px 8px 4px;font:500 10px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--faint)}
+.row{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;text-align:left;padding:6px 8px;border-radius:8px;color:var(--soft);cursor:pointer;font-size:12.5px;transition:background .2s,color .2s}
+.row:hover{background:rgba(255,255,255,.05);color:#fff}
+.row i{width:3px;height:3px;border-radius:50%;background:#fff;flex:none;box-shadow:0 0 6px #fff}
+.row span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row small{color:var(--faint);font-size:11px;font-variant-numeric:tabular-nums}
+
+#doc{padding:22px 26px 30px}
+.crumb{font:11px var(--mono);text-transform:uppercase;color:var(--faint)}
+#doc h1{font-size:26px;line-height:1.12;font-weight:510;letter-spacing:-.022em;margin:6px 0 16px}
+#doc h2{font:500 10.5px var(--mono);text-transform:uppercase;color:var(--faint);margin:24px 0 6px;letter-spacing:.03em}
+#doc h3{font-size:14px;font-weight:550;margin:16px 0 4px}
+#doc p,#doc li{color:var(--soft)}#doc p{margin:7px 0}
+#doc ul,#doc ol{padding-left:18px}#doc li{margin:3px 0}#doc li::marker{color:var(--faint)}
+#doc a{color:#fff;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}
+#doc a:hover{text-decoration-color:#fff}
+#doc table{border-collapse:collapse;width:100%;font-size:12px;margin:8px 0}
+#doc th,#doc td{border-bottom:1px solid var(--line);padding:6px 8px 6px 0;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+#doc th{color:var(--dim);font-weight:500}
+#doc code{font:11.5px var(--mono);background:var(--panel2);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+#doc blockquote{margin:12px 0;border-left:2px solid var(--line2);padding-left:12px;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+#doc a.chip{text-decoration:none;font-size:11.5px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--soft)}
+#doc a.chip:hover{border-color:var(--line2);color:#fff}
+.meta{margin-top:26px;font-size:11px;color:var(--faint)}
+
+/* home dashboard */
+#dash{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .45s var(--ease)}
+#dash.open{opacity:1;pointer-events:auto}
+.modal{width:min(860px,94vw);max-height:88vh;overflow:auto;background:rgba(16,17,19,.86);backdrop-filter:blur(26px) saturate(140%);-webkit-backdrop-filter:blur(26px) saturate(140%);border:1px solid var(--line2);border-radius:16px;padding:18px 20px 20px;box-shadow:0 40px 100px -20px #000;transform:translateY(14px) scale(.98);transition:transform .6s var(--ease)}
+#dash.open .modal{transform:none}
+.mh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.mh h2{margin:0;font-size:17px;font-weight:550;letter-spacing:-.015em}
+.date{font-size:10.5px;color:var(--dim);border:1px solid var(--line2);border-radius:99px;padding:2px 8px}
+.mh .x{float:none;margin-left:auto;position:static}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0 10px}
+.card{border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:12px;padding:11px 12px 9px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 7%,transparent),transparent 70%)}
+.card .top{display:flex;justify-content:space-between;align-items:flex-start}
+.card .n{font-size:21px;font-weight:550;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.badge{font-size:9.5px;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent);border-radius:5px;padding:1px 6px;white-space:nowrap}
+.card .l{font-size:11px;color:var(--soft);margin-top:2px}.card .s{font-size:10px;color:var(--faint)}
+.mini{display:flex;align-items:flex-end;gap:4px;height:26px;margin-top:8px}
+.mini span{flex:1;background:var(--c);opacity:.85;border-radius:2px 2px 0 0;height:0;transition:height 1s var(--ease)}
+.mini span.lo{opacity:.35}
+.grid3{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.box{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:rgba(255,255,255,.012)}
+.box h4{margin:0;font-size:11.5px;font-weight:550;display:flex;align-items:center;gap:7px}
+.box h4 i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+.box .hint{font-size:10px;color:var(--faint);margin:1px 0 8px}
+.box h6{margin:0 0 8px;font:500 9.5px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--faint)}
+.chart{position:relative;display:grid;grid-template-columns:20px 1fr;gap:6px;height:140px}
+.yax{display:flex;flex-direction:column;justify-content:space-between;font-size:9px;color:var(--faint);text-align:right;padding-bottom:14px}
+.bars{display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line);margin-bottom:14px;position:relative}
+.bars span{flex:1;background:var(--purple);border-radius:2px 2px 0 0;height:0;min-height:0;transition:height 1.1s var(--ease)}
+.bars span.z{background:rgba(139,92,246,.18)}
+.xax{position:absolute;left:26px;right:0;bottom:0;display:flex;justify-content:space-between;font-size:9px;color:var(--faint)}
+.brow{display:block;width:100%;background:none;border:0;text-align:left;padding:4px 6px;margin:0 -6px;border-radius:7px;cursor:pointer;position:relative;width:calc(100% + 12px)}
+.brow:hover{background:rgba(255,255,255,.04)}
+.brow div{display:flex;justify-content:space-between;font-size:11px;color:var(--soft)}
+.brow div span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80%}
+.brow div span:last-child{color:var(--dim);font-variant-numeric:tabular-nums}
+.track{height:3px;border-radius:2px;background:rgba(255,255,255,.06);margin-top:4px;overflow:hidden}
+.track b{display:block;height:100%;width:0;background:var(--c);border-radius:2px;transition:width 1s var(--ease)}
+.brow[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:46%;top:calc(100% - 4px);z-index:2;white-space:pre;font-size:10.5px;line-height:1.4;color:var(--soft);background:#1a1b1d;border:1px solid var(--line2);border-radius:7px;padding:5px 8px;pointer-events:none}
+.act{display:block;width:100%;background:none;border:0;text-align:left;padding:5px 0;cursor:pointer}
+.act b{display:block;font-size:11.5px;font-weight:500;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act small{font-size:10px;color:var(--faint)}
+.act:hover b{color:#fff}
+#results .act{padding:7px 4px;border-bottom:1px solid var(--line)}
+@media(max-width:900px){
+  #greet{display:none}
+  .stats{grid-template-columns:1fr 1fr}.grid3,.grid2{grid-template-columns:1fr}
+  .panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:72vh}
+  #controls{bottom:auto;top:52px}
+  #timebar{bottom:14px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.fade{opacity:1}}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Galaxy map of linked notes"></canvas>
+<div id="labels"><button class="pill" id="bhPill">Home</button></div>
+
+<header id="hud" class="fade">
+  <div class="brandline"><img class="logo" src="__ICON_URI__" alt=""><div><div class="title">__TITLE__</div><div class="sub"><span id="who"></span><span id="fps">60</span> fps</div></div></div>
+  <button class="pill" id="back">← Back</button>
+  <section id="greet">
+    <h1 id="hello">Hello.</h1>
+    <div class="sub" id="since"></div>
+    <p id="news"></p>
+    <h5>Coming up</h5>
+    <div id="coming"></div>
+  </section>
+</header>
+<button class="pill fade" id="homeBtn">Home</button>
+<button class="pill fade" id="pagesBtn">Pages</button>
+
+<nav id="controls" class="fade" aria-label="View controls">
+  <button id="zOut" aria-label="Zoom out"><svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button>
+  <button id="zIn" aria-label="Zoom in"><svg viewBox="0 0 16 16"><path d="M3 8h10M8 3v10"/></svg></button>
+  <button id="reset" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3"/></svg></button>
+  <button id="pause" aria-label="Pause"><svg viewBox="0 0 16 16"><path id="pauseIcon" d="M5.5 3.5v9M10.5 3.5v9"/></svg></button>
+  <button id="timeBtn" aria-label="Time travel" aria-pressed="false"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg></button>
+  <button id="full" aria-label="Fullscreen"><svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
+</nav>
+
+<div id="timebar" aria-label="Time travel">
+  <button id="tPlay" aria-label="Play history"><svg viewBox="0 0 16 16"><path id="tPlayIcon" d="M5 3.5l7 4.5-7 4.5z"/></svg></button>
+  <input id="tRange" type="range" min="0" max="1000" value="1000" aria-label="Date">
+  <span id="tDate">Now</span>
+  <button id="tNow">Now</button>
+</div>
+<div id="tip" aria-hidden="true"></div>
+
+<aside id="pages" class="panel" aria-label="Pages">
+  <button class="x" data-close="pages" aria-label="Close">×</button>
+  <h3>Pages</h3>
+  <input class="search" id="q" type="search" placeholder="Search pages and ideas" aria-label="Search pages" autocomplete="off">
+  <div id="plist"></div>
+</aside>
+<article id="doc" class="panel" aria-live="polite"><button class="x" data-close="doc" aria-label="Close note">×</button><div id="docbody"></div></article>
+
+<div id="dash" aria-hidden="true"><div class="modal" role="dialog" aria-label="Home">
+  <div class="mh"><h2>Home</h2><span class="date" id="today"></span><button class="pill" id="install" hidden>Install app</button><button class="x" data-close="dash" aria-label="Close">×</button></div>
+  <input class="search" id="dq" type="search" placeholder="Search every page and idea, or ask a question and press Enter" aria-label="Search or ask" autocomplete="off">
+  <div id="answer"></div>
+  <div id="results"></div>
+  <div id="dashBody"></div>
+</div></div>
+
+<script>
+const CFG = /*CONFIG*/{};
+const NOTES = /*DATA*/{};
+const ORDER = ["Core", ...(CFG.order || [])];
+const names = Object.keys(NOTES), $ = id => document.getElementById(id);
+const folders = [...ORDER, ...names.map(n => NOTES[n].folder).sort()].filter((f,i,a) => a.indexOf(f) === i && names.some(n => NOTES[n].folder === f));
+const groups = folders.filter(f => f !== "Core");
+const back = {}; names.forEach(n => back[n] = names.filter(m => NOTES[m].links.includes(n)));
+const deg = n => back[n].length + NOTES[n].links.length;
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// visit history is kept per brain, so two brains opened from the same site don't mix
+const KEY = () => "engram." + hash(CFG.title || "") + ".";
+const store = { get(k, d){ try { return JSON.parse(localStorage.getItem(KEY()+k)) ?? d; } catch { return d; } }, set(k, v){ try { localStorage.setItem(KEY()+k, JSON.stringify(v)); } catch {} } };
+
+// ---------- seeded randomness so the galaxy keeps its shape between visits ----------
+const hash = s => { let h = 2166136261; for(const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const gauss = r => { let u = 0; while(!u) u = r(); return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*r()); };
+
+// ---------- markdown ----------
+const joinLines = src => { const out = []; for(const l of src.split("\n")){ const p = out[out.length-1];
+  if(p && p.trim() && l.trim() && !/^(#{1,3} |\s*- |\d+\. |\||> )/.test(l) && !/^(#|\|)/.test(p)) out[out.length-1] += " " + l.trim(); else out.push(l); } return out; };
+function inline(s){
+  const codes = [];
+  s = esc(s).replace(/`([^`]+)`/g, (_,c) => "\u0000"+(codes.push(c)-1)+"\u0000");
+  s = s.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_,t,l) => `<a data-n="${t}" tabindex="0">${l||t}</a>`)
+       .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+       .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  return s.replace(/\u0000(\d+)\u0000/g, (_,i) => `<code>${codes[i]}</code>`);
+}
+function markdown(src){
+  let out = "", open = "", head = false;
+  const close = () => { if(open){ out += `</${open}>`; open = ""; } };
+  const need = t => { if(open !== t){ close(); out += `<${t}>`; open = t; head = t === "table"; } };
+  for(const line of joinLines(src)){
+    let m;
+    if(m = line.match(/^(#{1,3}) (.*)/)){ close(); out += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; }
+    else if(m = line.match(/^\s*- \[( |x)\] (.*)/)){ need("ul"); out += `<li>${m[1]==="x"?"☑":"☐"} ${inline(m[2])}</li>`; }
+    else if(m = line.match(/^\s*- (.*)/)){ need("ul"); out += `<li>${inline(m[1])}</li>`; }
+    else if(m = line.match(/^\d+\. (.*)/)){ need("ol"); out += `<li>${inline(m[1])}</li>`; }
+    else if(line.startsWith("|")){
+      if(/^\|[-:| ]+\|$/.test(line)) continue;
+      need("table"); const tag = head ? "th" : "td"; head = false;
+      out += "<tr>" + line.slice(1,-1).split("|").map(c => `<${tag}>${inline(c.trim())}</${tag}>`).join("") + "</tr>";
+    }
+    else if(m = line.match(/^> (.*)/)){ need("blockquote"); out += inline(m[1]) + " "; }
+    else if(!line.trim()) close();
+    else { close(); out += `<p>${inline(line)}</p>`; }
+  }
+  close(); return out;
+}
+const plain = s => s.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_,a,b) => b||a).replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+  .replace(/[*`>]/g, "").replace(/^\s*(- \[[ x]\] |- |\d+\. )/, "").replace(/\s+/g, " ").trim();
+const cut = (s, n) => s.length > n ? s.slice(0, n-1) + "…" : s;
+
+// ---------- ideas: every bullet, row and paragraph of a page is a star ----------
+function ideasOf(n){
+  const out = []; let section = "", prev = "", sBorn = NaN, yr = yearOf(n);
+  for(const line of joinLines(NOTES[n].body)){
+    let m;
+    if(m = line.match(/^#{2,3} (.*)/)){ section = plain(m[1]); const iso = m[1].match(/\d{4}-\d{2}-\d{2}/); sBorn = iso ? parseWhen(iso[0]) : NaN; }
+    else if(/^# /.test(line) || !line.trim()) {}
+    else if(line.startsWith("|")){
+      if(/^\|[-:| ]+\|$/.test(line)) {}
+      else if(!prev.startsWith("|")){ const y = line.match(/\((\d{4})\)/); if(y) yr = +y[1]; }
+      else { const cells = line.slice(1,-1).split("|").map(c => c.trim());
+        const d = cells.length > 1 && cells[0].length < 24 ? parseWhen(cells[0], yr) : NaN;
+        out.push({text: plain(cells.filter(Boolean).join(" · ")), section, own: isNaN(d) ? sBorn : d}); }
+    }
+    else out.push({text: plain(line), section, own: sBorn});
+    prev = line;
+  }
+  return out.filter(i => i.text).map(i => ({...i, text: cut(i.text, 120)}));
+}
+
+// ---------- dates: when each page and idea was born (for time travel) ----------
+const MONS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+function parseWhen(s, year){
+  if(!s) return NaN;
+  let m = String(s).match(/(\d{4})-(\d{2})-(\d{2})/); if(m) return +new Date(+m[1], m[2]-1, +m[3], 12);
+  m = String(s).toLowerCase().match(/\b(?:(\d{1,2})\s*(?:to\s*\d{1,2}\s*)?)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+(\d{4}))?/);
+  return m ? +new Date(+(m[3] || year || new Date().getFullYear()), MONS.indexOf(m[2]), +(m[1] || 1), 12) : NaN;
+}
+const yearOf = n => +((NOTES[n].meta.updated || "").match(/\d{4}/) || [new Date().getFullYear()])[0];
+// the timeline note dates the pages its rows link to
+const TIMELINE = CFG.timeline || "Timeline", mentioned = {};
+if(NOTES[TIMELINE]){
+  const yr = +((NOTES[TIMELINE].body.match(/^\|.*?(\d{4})/m) || [])[1] || yearOf(TIMELINE));
+  for(const l of NOTES[TIMELINE].body.split("\n")) if(/^\|/.test(l)){
+    const d = parseWhen(l.slice(1).split("|")[0], yr); if(isNaN(d)) continue;
+    for(const [, t] of l.matchAll(/\[\[([^\]|]+)/g)) mentioned[t] = Math.min(mentioned[t] ?? Infinity, d);
+  }
+}
+
+// ---------- layout ----------
+const gpos = {Core:{x:0,y:0,z:0}};
+groups.forEach((f,i) => { const k = groups.length, y = 1 - (i+.5)/k*2, rr = Math.sqrt(1-y*y), th = i*2.39996 + .6;
+  gpos[f] = {x:Math.cos(th)*rr*300, y:y*210, z:Math.sin(th)*rr*300}; });
+const pageOf = {}, ideas = [], cons = [];
+for(const n of names){
+  const r = rng(hash(n)), f = NOTES[n].folder, g = gpos[f] || gpos.Core;
+  const siblings = names.filter(m => NOTES[m].folder === f).length, spread = 40 + siblings*7;
+  let p;
+  if(n === "Home") p = {x:0,y:0,z:0};
+  else if(f === "Core"){ const a = r()*6.28; p = {x:Math.cos(a)*120, y:gauss(r)*30, z:Math.sin(a)*120}; }
+  else p = {x:g.x + gauss(r)*spread*.6, y:g.y + gauss(r)*spread*.45, z:g.z + gauss(r)*spread*.6};
+  const list = n === "Home" ? [] : ideasOf(n).map(i => {
+    return {...i, page:n, x:p.x + gauss(r)*18, y:p.y + gauss(r)*14, z:p.z + gauss(r)*18, ph:r()*7};
+  });
+  // constellation: join each star to its nearest earlier star on the same page
+  list.forEach((a,i) => { if(!i) return; let best = 0, bd = 1e9;
+    for(let j = 0; j < i; j++){ const b = list[j], d = (a.x-b.x)**2 + (a.y-b.y)**2 + (a.z-b.z)**2; if(d < bd){ bd = d; best = j; } }
+    cons.push([a, list[best]]); });
+  pageOf[n] = {n, f, ...p, ph:r()*7, count:list.length};
+  ideas.push(...list);
+}
+for(const n of names){
+  const own = ideas.filter(i => i.page === n && !isNaN(i.own)).map(i => i.own);
+  const b = [parseWhen(NOTES[n].meta.created), mentioned[n], own.length ? Math.min(...own) : NaN, parseWhen(NOTES[n].meta.updated)].find(v => v != null && isFinite(v));
+  pageOf[n].born = b ?? Date.now(); pageOf[n].dated = b !== undefined && b !== parseWhen(NOTES[n].meta.updated);
+}
+// a page with no date of its own is as old as the oldest dated page that links to it
+for(const n of names) if(!pageOf[n].dated){ const from = back[n].filter(m => pageOf[m].dated).map(m => pageOf[m].born); if(from.length) pageOf[n].born = Math.min(pageOf[n].born, ...from); }
+for(const i of ideas) i.born = isNaN(i.own) ? pageOf[i.page].born : i.own;
+const pageStars = names.filter(n => n !== "Home").map(n => pageOf[n]);
+pageStars.forEach(p => ideas.filter(i => i.page === p.n).slice(0,1).forEach(i => cons.push([p, i])));
+const seen = new Set(), links = [];
+for(const n of names) for(const m of NOTES[n].links){ const k = [n,m].sort().join("\u0001"); if(!seen.has(k) && NOTES[m]){ seen.add(k); links.push([pageOf[n], pageOf[m]]); } }
+
+// dust, accretion swirl and comets
+const R0 = rng(7);
+const dust = Array.from({length:4600}, () => { const r = 55 + Math.pow(R0(), .8)*520; return {r, th:R0()*6.28, y:gauss(R0)*(25 + r*.38)*.6, s:.45+R0()*.85, ph:R0()*7, w:.016}; });
+const dustLines = [];
+{ const pick = dust.filter((_,i) => i % 3 === 0), P = pick.map(d => [Math.cos(d.th)*d.r, d.y, Math.sin(d.th)*d.r]);
+  for(let i = 0; i < pick.length; i++){ let best = -1, bd = 48*48;
+    for(let j = 0; j < pick.length; j++){ if(i === j) continue; const d = (P[i][0]-P[j][0])**2 + (P[i][1]-P[j][1])**2 + (P[i][2]-P[j][2])**2; if(d < bd){ bd = d; best = j; } }
+    if(best > i || (best >= 0 && R0() < .35)) dustLines.push([pick[i], pick[best]]); } }
+const swirl = Array.from({length:1100}, () => { const r = 40 + Math.pow(R0(), 1.5)*120; return {r, th:R0()*6.28, y:gauss(R0)*2.5, s:.4+R0()*.7, ph:R0()*7, w:.22*Math.pow(60/r, 1.3)}; });
+const comets = Array.from({length:14}, () => ({R:.42 + R0()*.5, k:.86 + R0()*.14, tilt:(R0()-.5)*.5, p:R0()*6.28, sp:(.06 + R0()*.1)*(R0() < .5 ? -1 : 1), len:.35 + R0()*.75, a:.35 + R0()*.5}));
+const bgStars = Array.from({length:380}, () => ({x:R0(), y:R0(), s:R0()*1.1+.2, a:R0()*.4+.05, ph:R0()*7}));
+
+// ---------- camera ----------
+const cv = $("c"), g = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1, F = 1, neb = null;
+const HOME = {yaw:.55, pitch:.14, dist:900, tx:0, ty:0, tz:0};
+const view = {...HOME}, cur = {...HOME, dist:2000};
+let paused = RM, focus = null, hover = null, selected = null;
+function resize(){
+  dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W*dpr; cv.height = H*dpr;
+  F = Math.min(W, H*1.4)*1.0; neb = nebula();
+}
+function nebula(){
+  const c = document.createElement("canvas"), w = c.width = Math.ceil(W*.5), h = c.height = Math.ceil(H*.5), x = c.getContext("2d"), r = rng(3);
+  x.globalCompositeOperation = "lighter";
+  for(let i = 0; i < 90; i++){
+    const cx = w*(.15 + r()*.7), cy = h*(.15 + r()*.7), rad = (40 + r()*160)*(w/700), a = .004 + r()*.012;
+    const gr = x.createRadialGradient(cx,cy,0,cx,cy,rad); gr.addColorStop(0, `rgba(170,165,160,${a})`); gr.addColorStop(1, "rgba(170,165,160,0)");
+    x.fillStyle = gr; x.beginPath(); x.arc(cx,cy,rad,0,7); x.fill();
+  }
+  return c;
+}
+addEventListener("resize", resize); resize();
+let cyw, syw, cpi, spi;
+function proj(x,y,z,o){
+  const dx = x-cur.tx, dy = y-cur.ty, dz = z-cur.tz;
+  const x1 = dx*cyw - dz*syw, z1 = dx*syw + dz*cyw;
+  const y2 = dy*cpi + z1*spi, z2 = -dy*spi + z1*cpi, d = z2 + cur.dist;
+  if(d < 30){ o.v = 0; return o; }
+  const s = F/d; o.sx = W/2 + x1*s; o.sy = H/2 - y2*s; o.sc = s; o.d = d; o.v = 1; return o;
+}
+const tmp = {};
+
+// ---------- black hole ----------
+const rings = Array.from({length:42}, (_,i) => ({f:i/41, a:.35 + R0()*.65}));
+const streaks = Array.from({length:90}, () => ({f:Math.pow(R0(), 1.3), a0:R0()*6.28, len:.25 + R0()*.9, a:.2 + R0()*.5}));
+function blackHole(cx, cy, s, t){
+  const rh = 36*s, inner = rh*1.35, outer = rh*4.8, k = clamp(Math.abs(Math.sin(cur.pitch)), .07, 1);
+  const warm = g.createLinearGradient(cx-outer, 0, cx+outer, 0);
+  warm.addColorStop(0, "rgba(255,244,226,1)"); warm.addColorStop(.45, "rgba(255,218,170,.9)"); warm.addColorStop(1, "rgba(255,168,96,.5)");
+  g.globalCompositeOperation = "lighter";
+  const glow = g.createRadialGradient(cx,cy,rh*.8,cx,cy,outer*1.25);
+  glow.addColorStop(0, "rgba(255,200,140,.16)"); glow.addColorStop(.4, "rgba(255,170,100,.05)"); glow.addColorStop(1, "rgba(255,160,90,0)");
+  g.fillStyle = glow; g.beginPath(); g.arc(cx,cy,outer*1.25,0,7); g.fill();
+  const disk = (top) => {
+    g.save(); g.beginPath(); top ? g.rect(0,0,W,cy) : g.rect(0,cy,W,H); g.clip();
+    g.strokeStyle = warm;
+    for(const r of rings){
+      const rad = inner + (outer-inner)*Math.pow(r.f, 1.25);
+      g.globalAlpha = r.a*Math.pow(1-r.f, 1.7)*.55; g.lineWidth = Math.max(.6, (outer-inner)/42*1.2);
+      g.beginPath(); g.ellipse(cx, cy, rad, rad*k, 0, 0, 7); g.stroke();
+    }
+    for(const st of streaks){
+      const rad = inner + (outer-inner)*st.f, a = st.a0 + t*.00035*Math.pow(1.2-st.f, 1.5)*2.2;
+      g.globalAlpha = st.a*Math.pow(1-st.f, 1.2)*.7; g.lineWidth = .8;
+      g.beginPath(); g.ellipse(cx, cy, rad, rad*k, 0, a, a + st.len); g.stroke();
+    }
+    g.globalAlpha = .95; g.lineWidth = Math.max(1.2, rh*.08);
+    g.beginPath(); g.ellipse(cx, cy, inner, inner*k, 0, 0, 7); g.stroke();
+    g.restore(); g.globalAlpha = 1;
+  };
+  disk(true);
+  // event horizon
+  g.globalCompositeOperation = "source-over"; g.fillStyle = "#000";
+  g.beginPath(); g.arc(cx, cy, rh, 0, 7); g.fill();
+  // light bent over and under the hole
+  g.globalCompositeOperation = "lighter";
+  const lens = g.createLinearGradient(cx-rh*1.6, 0, cx+rh*1.6, 0);
+  lens.addColorStop(0, "rgba(255,240,215,1)"); lens.addColorStop(1, "rgba(255,180,110,.55)");
+  g.strokeStyle = lens;
+  for(let i = 0; i < 18; i++){
+    const f = i/17, w = Math.max(.7, rh*.055);
+    // the far side of the disk, bent over the top of the hole and (fainter) under it
+    g.globalAlpha = Math.pow(1-f, 1.5)*.85; g.lineWidth = w;
+    g.beginPath(); g.ellipse(cx, cy, rh*(1.06 + f*.6), rh*(1.04 + f*.55), 0, Math.PI, 2*Math.PI); g.stroke();
+    g.globalAlpha = Math.pow(1-f, 2.2)*.45;
+    g.beginPath(); g.ellipse(cx, cy, rh*(1.06 + f*.35), rh*(1.04 + f*.3), 0, 0, Math.PI); g.stroke();
+  }
+  g.globalAlpha = 1; g.strokeStyle = "rgba(255,248,236,.95)"; g.lineWidth = Math.max(1, rh*.06);
+  g.beginPath(); g.arc(cx, cy, rh*1.03, 0, 7); g.stroke();
+  disk(false);
+  g.globalCompositeOperation = "source-over";
+  return {rh, bottom: cy + Math.max(rh*1.75, outer*k) + 10};
+}
+
+// ---------- frame ----------
+const tEl = $("fps"); let frames = 0, fpsT = performance.now(), last = performance.now(), clock = 0;
+const gl = {};
+for(const f of groups){
+  const b = document.createElement("button"); b.className = "gl";
+  b.innerHTML = `<b>${esc(f)}</b><small>${ideas.filter(i => NOTES[i.page].folder === f).length} ideas</small>`;
+  b.onclick = () => flyGroup(f); $("labels").appendChild(b); gl[f] = b;
+}
+function frame(now){
+  const dt = Math.min(50, now - last); last = now;
+  if(!paused) clock += dt;
+  const t = clock, L = 1 - Math.pow(.9, dt/16.7);
+  if(!paused && !drag) view.yaw += dt*.00004;
+  if(playing){ const nt = (TL ?? T0) + (T1 - T0)*dt/14000; if(nt >= T1){ playing = false; playIcon(); setTL(null); } else setTL(nt, true); }
+  const FADE = Math.max(DAYMS*1.5, (T1 - T0)*.025), since = now - bootAt;
+  const vis = p => TL === null ? 1 : clamp((TL - p.born)/FADE, 0, 1);
+  for(const k of ["yaw","pitch","dist","tx","ty","tz"]) cur[k] += (view[k]-cur[k])*L;
+  cyw = Math.cos(cur.yaw); syw = Math.sin(cur.yaw); cpi = Math.cos(cur.pitch); spi = Math.sin(cur.pitch);
+  const unit = F/cur.dist;
+
+  g.setTransform(dpr,0,0,dpr,0,0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  g.fillStyle = "#050506"; g.fillRect(0,0,W,H);
+  // far sky
+  g.globalAlpha = .8; g.drawImage(neb, -W*.05 - Math.sin(cur.yaw)*W*.03, -H*.05, W*1.1, H*1.1);
+  g.fillStyle = "#fff";
+  for(const s of bgStars){ g.globalAlpha = s.a*(.6 + .4*Math.sin(t*.0012 + s.ph)); g.fillRect(((s.x*W - cur.yaw*30) % W + W) % W, s.y*H, s.s, s.s); }
+
+  const bh = proj(0,0,0,{}), dB = bh.v ? bh.d : 1e9;
+  // comets on long orbits
+  g.globalCompositeOperation = "lighter";
+  if(bh.v) for(const c of comets){
+    const head = c.p + t*.0004*c.sp, R = c.R*Math.min(W*.5, H*.62)*(HOME.dist/cur.dist)*1.25, dir = Math.sign(c.sp);
+    const ct = Math.cos(c.tilt), st = Math.sin(c.tilt); let px = null, py = null;
+    for(let i = 0; i <= 36; i++){
+      const a = head - c.len*(1 - i/36)*dir, ex = Math.cos(a)*R, ey = Math.sin(a)*R*c.k;
+      const x = bh.sx + ex*ct - ey*st, y = bh.sy + ex*st + ey*ct;
+      if(px !== null){ g.globalAlpha = Math.pow(i/36, 2.2)*c.a; g.strokeStyle = "#fff"; g.lineWidth = .3 + i/36*1.1;
+        g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); }
+      px = x; py = y;
+    }
+    g.globalAlpha = c.a + .3; g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, 1.3, 0, 7); g.fill();
+  }
+
+  // project everything once
+  for(const p of [...dust, ...swirl]){ const a = p.th + t*.001*p.w; proj(Math.cos(a)*p.r, p.y, Math.sin(a)*p.r, p); }
+  for(const p of ideas){ proj(p.x, p.y, p.z, p); p.al = vis(p); if(!p.al) p.v = 0; }
+  for(const p of pageStars){ proj(p.x, p.y, p.z, p); p.al = vis(p); if(!p.al) p.v = 0; }
+  const lit = hover ? (hover.page || hover.n) : selected, isLit = n => n === lit || askLit.has(n);
+  // a star is being born while it fades in during time travel, or pulses for a few seconds after load if its page is new or changed
+  const born = p => p.al < 1 ? 1 - p.al : fresh.has(p.page || p.n) && since < 7000 ? .5 + .5*Math.sin(since*.006) : 0;
+
+  // constellation and page links
+  g.strokeStyle = "#fff";
+  for(const [a,b] of cons){ if(!a.v || !b.v) continue;
+    const on = isLit(a.page || a.n); g.globalAlpha = (on ? .55 : .1)*Math.min(a.al, b.al); g.lineWidth = on ? .9 : .5;
+    g.beginPath(); g.moveTo(a.sx,a.sy); g.lineTo(b.sx,b.sy); g.stroke(); }
+  g.globalAlpha = .07; g.lineWidth = .5; g.beginPath();
+  for(const [a,b] of dustLines){ if(a.v && b.v){ g.moveTo(a.sx,a.sy); g.lineTo(b.sx,b.sy); } }
+  g.stroke();
+  for(const [a,b] of links){ if(!a.v || !b.v || a.n === "Home" || b.n === "Home") continue;
+    const on = isLit(a.n) || isLit(b.n); g.globalAlpha = (on ? .4 : .035)*Math.min(a.al, b.al); g.lineWidth = on ? .8 : .5;
+    g.beginPath(); g.moveTo(a.sx,a.sy); g.lineTo(b.sx,b.sy); g.stroke(); }
+
+  const dots = (far) => {
+    g.fillStyle = "#fff";
+    for(const p of dust){ if(!p.v || (p.d >= dB) !== far) continue; const z = p.s*clamp((F/p.d)/unit, .35, 1.5);
+      g.globalAlpha = .5*(.55 + .45*Math.sin(t*.0015 + p.ph)); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); }
+    for(const p of swirl){ if(!p.v || (p.d >= dB) !== far) continue; const z = p.s*clamp((F/p.d)/unit, .35, 1.5);
+      g.globalAlpha = .5*(.6 + .4*Math.sin(t*.002 + p.ph)); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); }
+    for(const p of ideas){ if(!p.v || (p.d >= dB) !== far) continue; const rel = clamp((F/p.d)/unit, .4, 3.2);
+      const on = isLit(p.page), nb = born(p), r = (on ? 1.5 : 1.05)*rel*(p === hover ? 1.8 : 1)*(1 + nb*1.6);
+      g.globalAlpha = (on ? .95 : .75)*(.75 + .25*Math.sin(t*.002 + p.ph))*p.al; g.beginPath(); g.arc(p.sx, p.sy, r, 0, 7); g.fill();
+      if(nb > .05){ g.globalAlpha = nb*.35; g.beginPath(); g.arc(p.sx, p.sy, r*3.5, 0, 7); g.fill(); } }
+    for(const p of pageStars){ if(!p.v || (p.d >= dB) !== far) continue; const rel = clamp((F/p.d)/unit, .4, 3.2), on = isLit(p.n), nb = born(p);
+      const r = (1.7 + Math.sqrt(deg(p.n))*.35)*rel*(p === hover || on ? 1.5 : 1)*(1 + nb);
+      const gr = g.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,r*5); gr.addColorStop(0, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.globalAlpha = p.al; g.fillStyle = gr; g.beginPath(); g.arc(p.sx,p.sy,r*5,0,7); g.fill();
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(p.sx, p.sy, r, 0, 7); g.fill();
+      if(on || nb > .05){ const ph = (t*.0006) % 1; g.globalAlpha = (1-ph)*.6; g.strokeStyle = "#fff"; g.lineWidth = 1; g.beginPath(); g.arc(p.sx,p.sy,r+3+ph*16,0,7); g.stroke(); }
+    }
+  };
+  g.globalCompositeOperation = "lighter"; dots(true);
+  let bhInfo = null;
+  if(bh.v) bhInfo = blackHole(bh.sx, bh.sy, bh.sc, t);
+  g.globalCompositeOperation = "lighter"; dots(false);
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+
+  // labels in space
+  if(bhInfo){ $("bhPill").style.transform = `translate(${bh.sx}px,${bhInfo.bottom}px) translate(-50%,0)`; $("bhPill").style.opacity = 1; } else $("bhPill").style.opacity = 0;
+  for(const f of groups){
+    const q = proj(gpos[f].x, gpos[f].y - 10, gpos[f].z, {}), b = gl[f];
+    if(!q.v){ b.style.opacity = 0; continue; }
+    b.style.opacity = clamp(1.6 - q.d/cur.dist*.7, .25, 1);
+    b.style.transform = `translate(${q.sx}px,${q.sy}px) translate(-50%,-50%)`;
+  }
+  bhHit = bhInfo ? {x:bh.sx, y:bh.sy, r:bhInfo.rh*1.6} : null;
+
+  frames++; if(now - fpsT > 500){ tEl.textContent = Math.round(frames*1000/(now - fpsT)); frames = 0; fpsT = now; }
+  requestAnimationFrame(frame);
+}
+let bhHit = null;
+
+// ---------- interaction ----------
+let drag = null;
+const tip = $("tip");
+function pick(e){
+  let best = null, bd = 12*12;
+  for(const p of [...pageStars, ...ideas]){ if(!p.v || p.al < .3) continue; const d = (p.sx-e.clientX)**2 + (p.sy-e.clientY)**2; if(d < bd){ bd = d; best = p; } }
+  if(!best && bhHit && Math.hypot(e.clientX-bhHit.x, e.clientY-bhHit.y) < bhHit.r) return "bh";
+  return best;
+}
+cv.onpointerdown = e => { drag = {x:e.clientX, y:e.clientY, moved:0}; cv.setPointerCapture(e.pointerId); tip.classList.remove("on"); };
+cv.onpointermove = e => {
+  if(drag){
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy);
+    if(drag.moved > 3){ cv.className = "grab"; view.yaw += dx*.005; view.pitch = clamp(view.pitch + dy*.004, -1.35, 1.35); cur.yaw = view.yaw; cur.pitch = view.pitch; }
+    drag.x = e.clientX; drag.y = e.clientY; return;
+  }
+  const h = pick(e); hover = h === "bh" ? null : h; cv.className = h ? "point" : "";
+  if(h){
+    tip.innerHTML = h === "bh" ? `<b>Home</b><small>Open the dashboard</small>`
+      : h.page ? `<b>${esc(h.text)}</b><small>Page: ${esc(h.page)}${h.section ? " · " + esc(h.section) : ""}</small>`
+      : `<b>${esc(h.n)}</b><small>${esc(h.f)} · ${h.count} ideas · ${deg(h.n)} links</small>`;
+    tip.style.left = Math.min(e.clientX + 14, W - 310) + "px"; tip.style.top = Math.min(e.clientY + 14, H - 70) + "px"; tip.classList.add("on");
+  } else tip.classList.remove("on");
+};
+cv.onpointerup = e => {
+  const click = drag && drag.moved < 4; drag = null; cv.className = "";
+  if(!click) return;
+  const h = pick(e);
+  if(h === "bh") openDash(); else if(h) openNote(h.page || h.n);
+};
+cv.onpointerleave = () => { hover = null; tip.classList.remove("on"); };
+cv.addEventListener("wheel", e => { e.preventDefault(); view.dist = clamp(view.dist*Math.exp(e.deltaY*.0012), 160, 2600); }, {passive:false});
+
+function flyTo(p, dist){ Object.assign(view, {tx:p.x, ty:p.y, tz:p.z, dist}); }
+function overview(){ focus = null; selected = null; askLit = new Set(); document.body.classList.remove("focus"); $("greet").classList.remove("hide"); Object.assign(view, {tx:0, ty:0, tz:0, dist:HOME.dist, pitch:HOME.pitch}); }
+function flyGroup(f){
+  focus = f; closeAll(); document.body.classList.add("focus"); $("greet").classList.add("hide");
+  $("back").textContent = "← " + f; flyTo(gpos[f], 520);
+}
+$("back").onclick = overview;
+
+// ---------- panels ----------
+const openPanel = id => { for(const p of ["pages","doc"]) $(p).classList.toggle("open", p === id); };
+function closeAll(){ openPanel(null); $("dash").classList.remove("open"); }
+function openNote(n){
+  if(!NOTES[n]) return;
+  const note = NOTES[n], out = note.links.filter(m => NOTES[m]);
+  const chips = arr => `<div class="chips">${arr.map(m => `<a class="chip" data-n="${esc(m)}" tabindex="0">${esc(m)}</a>`).join("")}</div>`;
+  $("docbody").innerHTML = `<div class="crumb">${esc(note.folder)} · ${pageOf[n].count} ideas · ${out.length} out · ${back[n].length} in</div>`
+    + (/^# /.test(note.body) ? "" : `<h1>${esc(n)}</h1>`) + markdown(note.body)
+    + (out.length ? `<h2>Links to</h2>${chips(out)}` : "") + (back[n].length ? `<h2>Linked from</h2>${chips(back[n])}` : "")
+    + `<div class="meta">Updated ${esc(note.meta.updated||"—")} · Sources: ${esc(note.meta.sources||"none")}</div>`;
+  $("dash").classList.remove("open"); openPanel("doc"); $("doc").scrollTop = 0;
+  selected = n; $("greet").classList.add("hide");
+  if(n !== "Home") flyTo(pageOf[n], 360);
+  history.replaceState(null, "", "#" + encodeURIComponent(n));
+  const opened = store.get("opened", []).filter(o => o.n !== n); opened.unshift({n, at:Date.now()}); store.set("opened", opened.slice(0, 20));
+}
+function closeNote(){ openPanel(null); selected = null; history.replaceState(null, "", location.pathname + location.search); if(!focus){ $("greet").classList.remove("hide"); Object.assign(view, {tx:0,ty:0,tz:0,dist:HOME.dist}); } }
+function pageList(){
+  const q = $("q").value.trim().toLowerCase();
+  const hit = n => !q || (n + " " + NOTES[n].body).toLowerCase().includes(q);
+  $("plist").innerHTML = folders.map(f => {
+    const own = names.filter(n => NOTES[n].folder === f && hit(n)).sort((a,b) => deg(b) - deg(a));
+    return own.length ? `<h4>${esc(f)}</h4>` + own.map(n => `<button class="row" data-n="${esc(n)}"><i></i><span>${esc(n)}</span><small>${pageOf[n].count}</small></button>`).join("") : "";
+  }).join("") || `<p class="sub" style="padding:8px">No results</p>`;
+}
+$("q").addEventListener("input", pageList);
+$("pagesBtn").onclick = () => { $("dash").classList.remove("open"); openPanel($("pages").classList.contains("open") ? null : "pages"); pageList(); setTimeout(() => $("q").focus(), 50); };
+$("homeBtn").onclick = () => $("dash").classList.contains("open") ? $("dash").classList.remove("open") : openDash();
+$("bhPill").onclick = openDash;
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-close]"); if(c){ const id = c.dataset.close; id === "doc" ? closeNote() : $(id).classList.remove("open"); return; }
+  const n = e.target.closest("[data-n]"); if(n){ e.preventDefault(); openNote(n.dataset.n); return; }
+  const f = e.target.closest("[data-g]"); if(f){ flyGroup(f.dataset.g); return; }
+  if(e.target === $("dash")) $("dash").classList.remove("open");
+});
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape"){
+    if($("dash").classList.contains("open")) $("dash").classList.remove("open");
+    else if($("doc").classList.contains("open")) closeNote();
+    else if($("pages").classList.contains("open")) openPanel(null);
+    else overview();
+  } else if(e.key === "/" && !/INPUT/.test(document.activeElement.tagName)){ e.preventDefault(); $("pagesBtn").click(); }
+  else if(e.key === "Enter" && e.target.matches("a[data-n]")) openNote(e.target.dataset.n);
+});
+
+// controls
+$("zIn").onclick = () => view.dist = clamp(view.dist/1.3, 160, 2600);
+$("zOut").onclick = () => view.dist = clamp(view.dist*1.3, 160, 2600);
+$("reset").onclick = () => { closeAll(); overview(); view.yaw = cur.yaw; };
+$("pause").onclick = () => { paused = !paused; $("pauseIcon").setAttribute("d", paused ? "M5 3.5l7 4.5-7 4.5z" : "M5.5 3.5v9M10.5 3.5v9"); $("pause").setAttribute("aria-label", paused ? "Play" : "Pause"); };
+$("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+if(paused) $("pauseIcon").setAttribute("d", "M5 3.5l7 4.5-7 4.5z");
+
+// ---------- greeting ----------
+const now0 = new Date(), DAY = 864e5;
+const ago = ms => { const m = Math.round(ms/6e4); return m < 2 ? "just now" : m < 60 ? `${m} minutes ago` : m < 120 ? "1 hour ago" : m < 2880 ? `${Math.round(m/60)} hours ago` : `${Math.round(m/1440)} days ago`; };
+const lastVisit = store.get("last", 0), snap = store.get("snap", null);
+const sig = n => (NOTES[n].meta.updated || "") + ":" + NOTES[n].body.length;
+const changed = snap ? names.filter(n => snap[n] !== sig(n)) : [];
+const added = snap ? names.filter(n => !(n in snap)) : [];
+const hr = now0.getHours();
+$("hello").textContent = `${hr < 5 ? "Evening" : hr < 12 ? "Morning" : hr < 18 ? "Afternoon" : "Evening"}${CFG.name ? ", " + CFG.name : ""}.`;
+$("who").textContent = CFG.name ? CFG.name + " · " : "";
+const fresh = new Set(snap ? [...changed, ...added] : []);
+$("since").textContent = lastVisit ? `Since you were last here · ${ago(Date.now() - lastVisit)}` : "First visit to your brain";
+$("news").innerHTML = !snap ? `${names.length} pages and ${ideas.length} ideas, mapped for the first time.`
+  : changed.length ? `${changed.length} page${changed.length > 1 ? "s" : ""} changed: ${changed.slice(0,3).map(n => `<a data-n="${esc(n)}" style="color:#fff;cursor:pointer">${esc(n)}</a>`).join(", ")}${changed.length > 3 ? "…" : ""}`
+  : "Everything is where you left it; nothing new came in.";
+store.set("last", Date.now()); store.set("snap", Object.fromEntries(names.map(n => [n, sig(n)])));
+{
+  const loops = NOTES["Open Loops"]; const items = [];
+  if(loops){ let sec = ""; for(const l of joinLines(loops.body)){ const h = l.match(/^## (.*)/); if(h) sec = h[1]; else if(/^\s*- /.test(l) && /attention|coming|next|todo/i.test(sec)) items.push(l); } }
+  const MON = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec";
+  $("coming").innerHTML = items.slice(0, 4).map(l => {
+    const d = l.match(new RegExp(`\\b(\\d{1,2}) (${MON})[a-z]*`)) , mo = l.match(new RegExp(`\\b(${MON})[a-z]* (\\d{4})`));
+    const when = d ? `by ${d[1]} ${d[2]}` : mo ? `${mo[1]} ${mo[2].slice(2)}` : /urgent/i.test(l) ? "Urgent" : "Open";
+    const hot = /urgent/i.test(l) || (d && true);
+    const target = (l.match(/\[\[([^\]|]+)/) || [])[1] || "Open Loops";
+    return `<div class="cu" data-n="${esc(target)}"><b class="${hot ? "hot" : ""}">${esc(when)}</b><span>${esc(cut(plain(l), 70))}</span></div>`;
+  }).join("") || `<div class="cu"><b>—</b><span>Nothing scheduled</span></div>`;
+}
+
+// ---------- Home dashboard ----------
+const fmt = d => d.toLocaleDateString("en-GB", {day:"numeric", month:"short"});
+$("today").textContent = now0.toLocaleDateString("en-US", {month:"short", day:"numeric", year:"numeric"});
+const daysAgo = s => { const d = new Date(s + "T12:00:00"); return isNaN(d) ? Infinity : Math.floor((now0 - d)/DAY); };
+function mini(vals, c){ const m = Math.max(...vals, 1); return `<div class="mini">${vals.map((v,i) => `<span class="${i < vals.length-2 ? "lo" : ""}" data-h="${Math.max(6, v/m*100)}%"></span>`).join("")}</div>`; }
+function card(n, label, sub, badge, vals, c){
+  return `<div class="card" style="--c:${c}"><div class="top"><div class="n" data-count="${n}">0</div><span class="badge">${badge}</span></div><div class="l">${label}</div><div class="s">${sub}</div>${mini(vals, c)}</div>`;
+}
+function openDash(){
+  closeAll();
+  const byG = groups.map(f => ({f, pages:names.filter(n => NOTES[n].folder === f).length, ideas:ideas.filter(i => NOTES[i.page].folder === f).length, links:links.filter(([a,b]) => a.f === f || b.f === f).length}));
+  const sortV = k => byG.map(x => x[k]).sort((a,b) => a-b).slice(-7);
+  const upd = names.filter(n => daysAgo(NOTES[n].meta.updated) <= 6);
+  const week = Array.from({length:7}, (_,i) => names.filter(n => daysAgo(NOTES[n].meta.updated) === 6-i).length);
+  const days = Array.from({length:30}, (_,i) => names.filter(n => daysAgo(NOTES[n].meta.updated) === 29-i).length);
+  const maxD = Math.max(...days, 1);
+  const top = [...names].sort((a,b) => deg(b) - deg(a)).slice(0, 6), maxDeg = deg(top[0]);
+  const ig = [...byG].sort((a,b) => b.ideas - a.ideas), maxI = ig[0].ideas;
+  const opened = store.get("opened", []).filter(o => NOTES[o.n]).slice(0, 4);
+  const recent = opened.length ? opened.map(o => `<button class="act" data-n="${esc(o.n)}"><b>${esc(o.n)}</b><small>Opened · ${esc(NOTES[o.n].folder)} · ${ago(Date.now() - o.at)}</small></button>`)
+    : [...names].sort((a,b) => daysAgo(NOTES[a].meta.updated) - daysAgo(NOTES[b].meta.updated)).slice(0,4).map(n => `<button class="act" data-n="${esc(n)}"><b>${esc(n)}</b><small>Updated ${esc(NOTES[n].meta.updated || "")} · ${esc(NOTES[n].folder)}</small></button>`);
+  // newest Claude Code sessions (Log/Sessions.md, written by the SessionEnd hook); the timeline is the fallback
+  const ses = NOTES["Sessions"] ? NOTES["Sessions"].body.split(/\n(?=## )/).filter(b => b.startsWith("## ")).slice(0, 4).map(b => {
+    const [head, ...rest] = b.split("\n"), [when, ...t] = head.slice(3).split(" · "), res = rest.find(l => l.startsWith("- Result:")) || rest.find(l => l.startsWith("- Asked:")) || "";
+    return `<button class="act" data-n="Sessions"><b>${esc(plain(t.join(" · ")))}</b><small>${esc(when)} · ${esc(plain(res.replace(/^- \w+: /, "")).slice(0, 90))}</small></button>`; }) : [];
+  const tl = NOTES["Timeline"] ? NOTES["Timeline"].body.split("\n").filter(l => /^\|/.test(l) && !/^\|[-:| ]+\|$/.test(l)).slice(1).reverse().slice(0, 4)
+    .map(l => { const [when, what] = l.slice(1,-1).split("|").map(c => plain(c.trim())); return `<button class="act" data-n="Timeline"><b>${esc(what || "")}</b><small>Timeline · ${esc(when || "")}</small></button>`; }) : [];
+  const total = names.length;
+  $("dashBody").innerHTML =
+    `<div class="stats">`
+    + card(total, "Pages", `in ${groups.length} groups`, added.length ? `+${added.length} new` : changed.length ? `${changed.length} changed` : "no change", sortV("pages"), "var(--orange)")
+    + card(ideas.length, "Ideas", "sections across all pages", `${(ideas.length/total).toFixed(1)} / page`, sortV("ideas"), "var(--green)")
+    + card(links.length, "Links", "between pages", `${(links.length/total).toFixed(1)} / page`, sortV("links"), "var(--blue)")
+    + card(upd.length, "Updated this week", "pages changed in 7 days", `${Math.round(upd.length/total*100)}%`, week, "var(--purple)")
+    + `</div><div class="grid3">`
+    + `<div class="box" style="--c:var(--purple)"><h4><i></i>Pages updated</h4><div class="hint">Per day, last 30 days</div>
+        <div class="chart"><div class="yax"><span>${maxD}</span><span>${Math.round(maxD/2)}</span><span>0</span></div>
+        <div class="bars">${days.map(v => `<span class="${v ? "" : "z"}" data-h="${v ? Math.max(4, v/maxD*100) : 2}%" title="${v} pages"></span>`).join("")}</div>
+        <div class="xax"><span>${fmt(new Date(now0 - 29*DAY))}</span><span>${fmt(new Date(now0 - 15*DAY))}</span><span>${fmt(now0)}</span></div></div></div>`
+    + `<div class="box" style="--c:var(--green)"><h4><i></i>Ideas by group</h4><div class="hint">Sections per group · click to fly there</div>
+        ${ig.map(x => `<button class="brow" data-g="${esc(x.f)}" data-tip="${esc(x.f)}\n${x.ideas} ideas in ${x.pages} pages"><div><span>${esc(x.f)}</span><span>${x.ideas}</span></div><div class="track"><b data-w="${x.ideas/maxI*100}%"></b></div></button>`).join("")}</div>`
+    + `<div class="box" style="--c:var(--blue)"><h4><i></i>Most connected pages</h4><div class="hint">Links to other pages · click to open</div>
+        ${top.map(n => `<button class="brow" data-n="${esc(n)}" data-tip="${esc(n)}\n${back[n].length} linked pages · ${esc(NOTES[n].folder)}"><div><span>${esc(n)}</span><span>${deg(n)}</span></div><div class="track"><b data-w="${deg(n)/maxDeg*100}%"></b></div></button>`).join("")}</div>`
+    + `</div><div class="grid2"><div class="box"><h6>Recent activity</h6>${recent.join("")}</div><div class="box"><h6>${ses.length ? "Newest conversation summaries" : "Newest on the timeline"}</h6>${(ses.length ? ses : tl).join("") || '<div class="sub">No timeline yet</div>'}</div></div>`;
+  $("dq").value = ""; $("results").innerHTML = ""; $("dashBody").style.display = "";
+  $("dash").classList.add("open");
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $("dash").querySelectorAll("[data-h]").forEach(e => e.style.height = e.dataset.h);
+    $("dash").querySelectorAll("[data-w]").forEach(e => e.style.width = e.dataset.w);
+    $("dash").querySelectorAll("[data-count]").forEach(e => {
+      const to = +e.dataset.count, from = Math.round(to*.9), t0 = performance.now();
+      const step = now => { const k = Math.min(1, (now - t0)/900), v = from + (to - from)*(1 - Math.pow(1-k, 3)); e.textContent = Math.round(v); if(k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  }));
+}
+$("dq").addEventListener("input", () => {
+  const q = $("dq").value.trim().toLowerCase();
+  $("dashBody").style.display = q ? "none" : "";
+  if(!q){ $("results").innerHTML = ""; return; }
+  const ps = names.filter(n => (n + " " + NOTES[n].body).toLowerCase().includes(q)).slice(0, 6);
+  const is = ideas.filter(i => i.text.toLowerCase().includes(q)).slice(0, 12);
+  $("results").innerHTML = `<div class="box" style="margin-top:12px"><h6>Pages</h6>${ps.map(n => `<button class="act" data-n="${esc(n)}"><b>${esc(n)}</b><small>${esc(NOTES[n].folder)} · ${pageOf[n].count} ideas</small></button>`).join("") || '<div class="sub">None</div>'}
+    <h6 style="margin-top:14px">Ideas</h6>${is.map(i => `<button class="act" data-n="${esc(i.page)}"><b>${esc(i.text)}</b><small>${esc(i.page)}${i.section ? " · " + esc(i.section) : ""}</small></button>`).join("") || '<div class="sub">None</div>'}</div>`;
+});
+
+// ---------- time travel ----------
+const DAYMS = 864e5, bootAt = performance.now();
+const T1 = Date.now(), T0 = Math.min(T1 - 7*DAYMS, ...pageStars.map(p => p.born).filter(isFinite));
+let TL = null, playing = false;
+const fmtDay = ms => new Date(ms).toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric"});
+function setTL(v, quiet){
+  TL = v;
+  if(quiet && frames % 4) return;
+  $("tRange").value = v === null ? 1000 : Math.round((v - T0)/(T1 - T0)*1000);
+  $("tDate").textContent = v === null ? "Now" : fmtDay(v);
+  for(const f of groups) gl[f].querySelector("small").textContent = `${ideas.filter(i => NOTES[i.page].folder === f && (v === null || i.born <= v)).length} ideas`;
+}
+function playIcon(){ $("tPlayIcon").setAttribute("d", playing ? "M5.5 3.5v9M10.5 3.5v9" : "M5 3.5l7 4.5-7 4.5z"); $("tPlay").setAttribute("aria-label", playing ? "Pause history" : "Play history"); }
+$("tRange").addEventListener("input", e => { playing = false; playIcon(); const v = +e.target.value; setTL(v >= 1000 ? null : T0 + v/1000*(T1 - T0)); });
+$("tPlay").onclick = () => { playing = !playing; if(playing && TL === null) setTL(T0); playIcon(); };
+$("tNow").onclick = () => { playing = false; playIcon(); setTL(null); };
+$("timeBtn").onclick = () => {
+  const on = document.body.classList.toggle("time"); $("timeBtn").classList.toggle("on", on); $("timeBtn").setAttribute("aria-pressed", on);
+  if(on){ closeAll(); overview(); $("greet").classList.add("hide"); setTL(T0); playing = !RM; } else { playing = false; setTL(null); if(!focus && !selected) $("greet").classList.remove("hide"); }
+  playIcon();
+};
+
+// ---------- ask your brain ----------
+// Claude answers through the claude.ai artifact runtime when the page is opened there; elsewhere Ask falls back to the best-matching pages.
+let samplerP = null, askAbort = null, askLit = new Set(), askCited = [];
+const sampler = () => samplerP ??= (window.claude?.use ? Promise.resolve(window.claude.use("sample")).catch(() => null) : Promise.resolve(null));
+const STOP = new Set("the and for are was what when who how why which with that this from have has did does about into your you our its there their them they then than will would should could can all any not but".split(" "));
+const words = s => (s.toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || []).filter(w => !STOP.has(w));
+function retrieve(q){
+  const qs = words(q), score = txt => { const t = txt.toLowerCase(); return qs.reduce((s, w) => s + (t.includes(w) ? 1 : 0), 0); };
+  const pages = names.map(n => ({n, s: score(n)*3 + score(NOTES[n].body)})).filter(x => x.s > 0).sort((a,b) => b.s - a.s).slice(0, 5).map(x => x.n);
+  const lines = ideas.map(i => ({i, s: score(i.text + " " + i.page)})).filter(x => x.s > 0).sort((a,b) => b.s - a.s).slice(0, 30).map(x => x.i);
+  return {pages, lines};
+}
+function renderAns(text, done){
+  const cited = [];
+  const html = esc(text).replace(/\[\[([^\]|]+)\]\]/g, (_, n) => NOTES[n] ? (cited.includes(n) || cited.push(n), `<a data-n="${esc(n)}" tabindex="0">${esc(n)}</a>`) : n).replace(/\n/g, "<br>");
+  $("ansText").innerHTML = html;
+  if(done){ askCited = cited; askLit = new Set(cited); $("ansSrc").innerHTML = cited.length ? `<button class="pill" id="ansShow">Show in the galaxy</button>` : ""; }
+}
+async function ask(q){
+  const ctx = retrieve(q);
+  $("dashBody").style.display = "none"; $("results").innerHTML = "";
+  $("answer").innerHTML = `<div class="ans"><h6>Answer</h6><div id="ansText">Thinking…</div><div class="chips" id="ansSrc"></div></div>`;
+  const sample = await sampler();
+  if(!sample){
+    $("ansText").textContent = ctx.pages.length ? "Asking needs Claude, which is there when this page is opened as a claude.ai artifact. These pages match best:" : "Nothing in the notes matches that.";
+    $("ansSrc").innerHTML = ctx.pages.map(n => `<a class="chip" data-n="${esc(n)}" tabindex="0">${esc(n)}</a>`).join("") + (ctx.pages.length ? `<button class="pill" id="ansShow">Show in the galaxy</button>` : "");
+    askCited = ctx.pages; askLit = new Set(ctx.pages); return;
+  }
+  askAbort?.abort(); askAbort = new AbortController();
+  const notes = ctx.pages.map(n => `### ${n} (${NOTES[n].folder}, updated ${NOTES[n].meta.updated || "unknown"})\n${NOTES[n].body.slice(0, 2500)}`).join("\n\n");
+  const extra = ctx.lines.filter(i => !ctx.pages.includes(i.page)).map(i => `- ${i.text} [[${i.page}]]`).join("\n");
+  const prompt = `You answer questions about one person's notes (their second brain). Use only the notes below. If they do not hold the answer, say so in one sentence. Be brief: at most five short sentences, plain text, no headings. Cite each page you use inline as [[Page Name]], spelled exactly as titled. Today is ${new Date().toDateString()}.\n\nQuestion: ${q}\n\nNotes:\n${notes || "(no matching pages)"}\n\nOther matching lines:\n${extra || "(none)"}`;
+  try {
+    const r = await sample(prompt, {signal: askAbort.signal, cache: false, onText: ({text}) => renderAns(text)});
+    renderAns(r.text, true);
+  } catch(e){
+    if(askAbort.signal.aborted) return;
+    $("ansText").textContent = e.code === "rate_limited" ? "Claude is busy. Try again in a minute." : e.code === "not_granted" ? "Asking Claude is not allowed on this page." : "Could not ask Claude" + (e.message ? ": " + e.message : ".");
+  }
+}
+$("dq").addEventListener("keydown", e => { if(e.key === "Enter" && $("dq").value.trim()){ e.preventDefault(); ask($("dq").value.trim()); } });
+$("dq").addEventListener("input", () => { askAbort?.abort(); $("answer").innerHTML = ""; });
+document.addEventListener("click", e => {
+  if(!e.target.closest("#ansShow")) return;
+  const list = askCited.filter(n => pageOf[n]); closeAll(); $("greet").classList.add("hide"); askLit = new Set(list);
+  if(list.length === 1) flyTo(pageOf[list[0]], 420);
+  else if(list.length){ const c = list.reduce((a, n) => ({x:a.x + pageOf[n].x/list.length, y:a.y + pageOf[n].y/list.length, z:a.z + pageOf[n].z/list.length}), {x:0,y:0,z:0}); flyTo(c, 760); }
+});
+// installable as a desktop app from the Claude desktop app
+Promise.resolve(window.claude?.use?.("desktop")).then(async d => {
+  if(d?.install && await d.install.state() === "available"){ $("install").hidden = false; $("install").onclick = () => d.install.request(); }
+}).catch(() => {});
+
+// ---------- go ----------
+let start = ""; try { start = decodeURIComponent(location.hash.slice(1)); } catch {}
+if(NOTES[start]) setTimeout(() => openNote(start), 800);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

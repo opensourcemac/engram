@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <mask id="gap">
+      <rect width="64" height="64" fill="#fff"/>
+      <path d="M0 43.4 L64 21.4 L64 24.4 L0 46.4 Z" fill="#000"/>
+    </mask>
+  </defs>
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+    <!-- light bent over the top of the hole, sweeping out into the disk on both sides -->
+    <path d="M18.8 37.6 C18.6 25.6 24.6 19 31.5 19 C37 19 40.6 22 43.4 25.4" stroke-width="3.6"/>
+    <path d="M19 35.4 C18.9 38.6 16.4 40 11 41.4" stroke-width="2.2"/>
+    <path d="M43 25 C45.4 28 47.6 28.6 52 27.2" stroke-width="2.2"/>
+    <!-- the underside of the disk, seen below the hole -->
+    <path d="M45 35.6 C45.4 41.6 39.4 45.2 32 45.2 C27.8 45.2 24.4 43.8 22.2 41.6" stroke-width="3.6"/>
+    <!-- photon ring -->
+    <circle cx="31.6" cy="32.2" r="8" stroke-width=".9" mask="url(#gap)"/>
+  </g>
+  <!-- accretion disk -->
+  <path d="M2.5 44 Q31.9 32.4 62 23.5 Q32.7 35.1 2.5 44 Z" fill="#fff"/>
+</svg>

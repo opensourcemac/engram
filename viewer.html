@@ -800,7 +800,8 @@ async function ask(q){
   const extra = ctx.lines.filter(i => !ctx.pages.includes(i.page)).map(i => `- ${i.text} [[${i.page}]]`).join("\n");
   const prompt = `You answer questions about one person's notes (their second brain). Use only the notes below. If they do not hold the answer, say so in one sentence. Be brief: at most five short sentences, plain text, no headings. Cite each page you use inline as [[Page Name]], spelled exactly as titled. Today is ${new Date().toDateString()}.\n\nQuestion: ${q}\n\nNotes:\n${notes || "(no matching pages)"}\n\nOther matching lines:\n${extra || "(none)"}`;
   try {
-    const r = await sample(prompt, {signal: askAbort.signal, cache: false, onText: ({text}) => renderAns(text)});
+    // "quick" is the smallest, fastest Claude model: answering from notes already picked out needs no deep reasoning
+    const r = await sample(prompt, {modelTier: "quick", signal: askAbort.signal, cache: false, onText: ({text}) => renderAns(text)});
     renderAns(r.text, true);
   } catch(e){
     if(askAbort.signal.aborted) return;

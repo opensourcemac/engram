@@ -124,7 +124,8 @@ From the Claude desktop app, press **Install app** on the Home panel to get your
 In the app, turn on the hotkey from the same place: **⌥⇧Space** (Alt+Shift+Space) brings it forward with the Ask box
 ready, and pressing it again hides it.
 
-Only the five best-matching pages and up to thirty matching lines are sent with each question.
+Questions go to Claude's quick tier, its smallest and fastest model, so answers start almost at once and use as little of
+your Claude usage as possible. Only the five best-matching pages and up to thirty matching lines are sent with each question.
 
 ## Privacy
 

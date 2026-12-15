@@ -58,6 +58,24 @@ body.time #timebar{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
 .cu{display:grid;grid-template-columns:62px 1fr;gap:8px;font-size:11px;color:var(--soft);margin:3px 0;line-height:1.35;cursor:pointer}
 .cu b{font-weight:500;color:var(--dim);white-space:nowrap}.cu b.hot{color:var(--amber)}
 .cu:hover span{color:#fff}
+.cu{grid-template-columns:62px 1fr auto}
+.cu i{font-style:normal;font:500 9.5px var(--mono);color:var(--faint);opacity:0;transition:opacity .2s;padding:0 2px}
+.cu:hover i{opacity:1}.cu i:hover{color:#fff}
+/* build bar: send a task to Claude Code in a project folder */
+#build{margin-top:12px;display:flex;align-items:center;gap:6px;width:300px;max-width:100%;border:1px solid var(--line2);border-radius:10px;background:rgba(18,18,20,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:3px 4px 3px 10px;transition:border-color .2s}
+#build:focus-within{border-color:#4a4c52}
+#bq{flex:1;border:0;background:none;color:var(--ink);font:12px var(--font);outline:none;padding:5px 0;min-width:0}
+#bq::placeholder{color:var(--faint)}
+#bp{border:0;background:var(--panel2);color:var(--dim);font:500 10px var(--mono);border-radius:6px;padding:4px 6px;outline:none;max-width:96px;cursor:pointer}
+#bhint{margin-top:5px;font:10px var(--mono);color:var(--faint);max-width:300px}
+#term{position:fixed;left:50%;bottom:20px;z-index:20;width:min(920px,calc(100vw - 32px));height:min(62vh,560px);transform:translate(-50%,12px);opacity:0;pointer-events:none;transition:opacity .3s var(--ease),transform .4s var(--ease);background:#0b0b0d;border:1px solid var(--line2);border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden}
+#term.open{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+#term .th{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);font:500 11px var(--mono);color:var(--dim)}
+#term .th b{color:var(--ink);font-weight:500}
+#term .th span{flex:1}
+#term .th button{border:0;background:none;color:var(--dim);cursor:pointer;border-radius:6px;height:24px;padding:0 8px;font:11px var(--font)}
+#term .th button:hover{background:rgba(255,255,255,.08);color:#fff}
+#tbody{flex:1;padding:8px 4px 4px 10px;min-height:0}
 .pill{display:inline-flex;align-items:center;gap:6px;background:rgba(18,18,20,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:5px 14px;font-size:11.5px;color:var(--soft);cursor:pointer;transition:background .25s,border-color .25s,color .25s}
 .pill:hover{background:rgba(40,40,44,.85);border-color:rgba(255,255,255,.22);color:#fff}
 #back{display:none;margin-top:0}
@@ -188,6 +206,8 @@ body.focus .brandline{display:none}
     <p id="news"></p>
     <h5>Coming up</h5>
     <div id="coming"></div>
+    <form id="build" autocomplete="off"><input id="bq" placeholder="Build or fix something…" aria-label="Build or fix something"><select id="bp" aria-label="Project"></select></form>
+    <div id="bhint"></div>
   </section>
 </header>
 <button class="pill fade" id="homeBtn">Home</button>
@@ -208,6 +228,7 @@ body.focus .brandline{display:none}
   <span id="tDate">Now</span>
   <button id="tNow">Now</button>
 </div>
+<div id="term" role="dialog" aria-label="Claude Code"><div class="th"><b>Claude Code</b><span id="tWhere"></span><button id="tHide">Hide</button><button id="tEnd">End session</button></div><div id="tbody"></div></div>
 <div id="tip" aria-hidden="true"></div>
 
 <aside id="pages" class="panel" aria-label="Pages">
@@ -226,7 +247,7 @@ body.focus .brandline{display:none}
   <div id="dashBody"></div>
 </div></div>
 
-<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["shortcuts"]}</script>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["shortcuts", "full-access"]}</script>
 <script>
 const CFG = /*CONFIG*/{};
 const NOTES = /*DATA*/{};
@@ -633,6 +654,7 @@ document.addEventListener("click", e => {
   if(e.target === $("dash")) $("dash").classList.remove("open");
 });
 document.addEventListener("keydown", e => {
+  if(e.target.closest?.("#term")) return;   // keys typed in the Claude Code terminal belong to it
   if(e.key === "Escape"){
     if($("dash").classList.contains("open")) $("dash").classList.remove("open");
     else if($("doc").classList.contains("open")) closeNote();
@@ -675,7 +697,7 @@ store.set("last", Date.now()); store.set("snap", Object.fromEntries(names.map(n 
     const when = d ? `by ${d[1]} ${d[2]}` : mo ? `${mo[1]} ${mo[2].slice(2)}` : /urgent/i.test(l) ? "Urgent" : "Open";
     const hot = /urgent/i.test(l) || (d && true);
     const target = (l.match(/\[\[([^\]|]+)/) || [])[1] || "Open Loops";
-    return `<div class="cu" data-n="${esc(target)}"><b class="${hot ? "hot" : ""}">${esc(when)}</b><span>${esc(cut(plain(l), 70))}</span></div>`;
+    return `<div class="cu" data-n="${esc(target)}"><b class="${hot ? "hot" : ""}">${esc(when)}</b><span>${esc(cut(plain(l), 70))}</span><i data-fix="${esc(plain(l))}" data-for="${esc(target)}" title="Fix this with Claude Code">fix</i></div>`;
   }).join("") || `<div class="cu"><b>—</b><span>Nothing scheduled</span></div>`;
 }
 
@@ -816,6 +838,63 @@ document.addEventListener("click", e => {
   if(list.length === 1) flyTo(pageOf[list[0]], 420);
   else if(list.length){ const c = list.reduce((a, n) => ({x:a.x + pageOf[n].x/list.length, y:a.y + pageOf[n].y/list.length, z:a.z + pageOf[n].z/list.length}), {x:0,y:0,z:0}); flyTo(c, 760); }
 });
+// ---------- build bar ----------
+// In the installed desktop app with full access, a task typed here opens Claude Code (the `claude` CLI) in that
+// project's folder, inside Engram, with the task already sent; you approve its edits and commands there as usual.
+// Elsewhere the same bar asks your brain instead. Projects come from brain.json: {"projects": {"Name": "~/path"}}.
+const PROJ = CFG.projects || {};
+const projOf = n => PROJ[n] || (NOTES[n] && PROJ[NOTES[n].folder]) || null;
+{ const seen = new Set();
+  $("bp").innerHTML = Object.entries(PROJ).filter(([, p]) => !seen.has(p) && seen.add(p)).map(([k, p]) => `<option value="${esc(p)}">${esc(k)}</option>`).join("");
+  if(!Object.keys(PROJ).length) $("bp").hidden = true; }
+let D = null, term = null, ptyP = null;
+const canBuild = () => !!(D?.pty && Object.keys(PROJ).length);
+function bhint(){ $("bhint").textContent = canBuild() ? "Enter opens Claude Code in that folder" : Object.keys(PROJ).length ? "Builds run in the Engram desktop app. Here, Enter asks your brain." : ""; }
+bhint();
+const loadCss = h => new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = h; l.onload = ok; l.onerror = no; document.head.append(l); });
+const loadJs = h => new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = h; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
+async function xterm(){
+  if(window.Terminal) return;
+  const X = "https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/";
+  await Promise.all([loadCss(X + "css/xterm.css"), loadJs(X + "lib/xterm.js")]);
+  await loadJs("https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js");
+}
+async function build(task, dir){
+  const st = await D.permissions.state("full-access");
+  if(st === "denied"){ $("bhint").textContent = "Engram isn't allowed to run programs. "; const b = document.createElement("button"); b.className = "pill"; b.textContent = "Allow"; b.onclick = () => D.permissions.manage(); $("bhint").append(b); return; }
+  if(st === "unavailable"){ $("bhint").textContent = "Running programs isn't available in this app."; return; }
+  try { await xterm(); } catch { $("bhint").textContent = "Couldn't load the terminal. Check your connection."; return; }
+  if(ptyP){ ptyP.kill().catch(() => {}); ptyP = null; }
+  term?.dispose();
+  $("tWhere").textContent = "· " + dir.replace(/^~\//, ""); $("term").classList.add("open"); closeAll(); $("greet").classList.add("hide");
+  term = new Terminal({fontFamily: "Geist Mono, ui-monospace, Menlo, monospace", fontSize: 12.5, cursorBlink: true, theme: {background: "#0b0b0d", foreground: "#d0d6e0", cursor: "#f7f8f8", selectionBackground: "#3a3b40"}});
+  const fit = new FitAddon.FitAddon(); term.loadAddon(fit); $("tbody").innerHTML = ""; term.open($("tbody")); fit.fit(); term.focus();
+  const home = await D.os.homedir();
+  // the task travels in an environment variable, never pasted into the command line
+  const run = 'for c in claude "$HOME/.local/bin/claude" "$HOME/.claude/local/claude"; do command -v "$c" >/dev/null 2>&1 && exec "$c" "$ENGRAM_TASK"; done; echo "Claude Code is not installed. Install it with: npm install -g @anthropic-ai/claude-code"; exec $SHELL -l';
+  ptyP = D.pty.spawn("/bin/zsh", ["-ilc", run], {cols: term.cols, rows: term.rows, cwd: dir.replace(/^~(?=\/|$)/, home), env: {HOME: home, ENGRAM_TASK: task, TERM: "xterm-256color"}});
+  ptyP.onData(d => term.write(d));
+  ptyP.onError(e => term.write(`\r\n\x1b[31m${String(e.message || e)}\x1b[0m\r\n`));
+  ptyP.onExit(() => { term.write("\r\n\x1b[2m[session ended]\x1b[0m\r\n"); ptyP = null; });
+  term.onData(d => ptyP?.write(d));
+  new ResizeObserver(() => { fit.fit(); ptyP?.resize(term.cols, term.rows).catch(() => {}); }).observe($("tbody"));
+}
+$("build").addEventListener("submit", e => {
+  e.preventDefault(); const q = $("bq").value.trim(); if(!q) return;
+  if(canBuild()){ build(q, $("bp").value); $("bq").value = ""; }
+  else { openDash(); $("dq").value = q; ask(q); }
+});
+document.addEventListener("click", e => {
+  const f = e.target.closest("[data-fix]"); if(!f) return;
+  e.preventDefault(); e.stopPropagation();
+  $("bq").value = "Fix: " + f.dataset.fix; const p = projOf(f.dataset.for); if(p) $("bp").value = p; $("bq").focus();
+}, true);
+$("tHide").onclick = () => {
+  $("term").classList.remove("open"); if(!focus && !selected) $("greet").classList.remove("hide");
+  if(ptyP){ $("bhint").textContent = "Claude Code is still running. "; const b = document.createElement("button"); b.className = "pill"; b.textContent = "Show"; b.onclick = () => { $("term").classList.add("open"); $("greet").classList.add("hide"); bhint(); term?.focus(); }; $("bhint").append(b); }
+};
+$("tEnd").onclick = () => { ptyP?.kill().catch(() => {}); ptyP = null; $("term").classList.remove("open"); if(!focus && !selected) $("greet").classList.remove("hide"); };
+
 // ---------- desktop app ----------
 // In the Claude desktop app the page can be installed as its own Mac or Windows app. There a global hotkey
 // brings the brain forward with the Ask box ready; elsewhere the Home panel offers to install or open the app.
@@ -837,6 +916,7 @@ async function hotkeyOn(d){
 }
 Promise.resolve(window.claude?.use?.("desktop")).then(async d => {
   if(!d) return;
+  D = d; bhint();
   const btn = $("install");
   if(d.globalShortcut){   // running as the installed app
     dockIcon(d).catch(() => {});

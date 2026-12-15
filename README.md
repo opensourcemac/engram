@@ -28,9 +28,12 @@ It was built for a brain that Claude (Claude Code or claude.ai) reads and keeps 
 - **Ask your brain**: type a question in the dashboard and press Enter. When the page is opened as a
   [claude.ai artifact](#ask-phone-and-mac-app), Claude answers from your notes, cites pages, and lights them up in the galaxy.
   Opened anywhere else, Ask shows the best-matching pages.
+- **Build and fix (experimental)**: in the Mac app, type a task under "Coming up" and Claude Code opens in that
+  project's folder, inside Engram, with the task already sent.
 - **Mac app with a hotkey**: install it from the Claude desktop app as Engram, then press ⌥⇧Space anywhere to ask.
 - **Session log** (optional): a Claude Code hook that adds a short summary of every session to `Log/Sessions.md`.
-- **Offline and private**: no server, no tracking, no network requests. Fonts and data are inlined.
+- **Offline and private**: no server, no tracking, no network requests. Fonts and data are inlined. (The one exception:
+  the build bar loads its terminal, xterm.js, from jsDelivr the first time you use it in the Mac app.)
 
 ## Quick start
 
@@ -152,6 +155,28 @@ of your Claude usage as possible. Only the five best-matching pages and up to th
 
 Now **⌥⇧Space** (Alt+Shift+Space on Windows) brings Engram forward with the Ask box ready, from anywhere.
 Press it again to hide it. The app always shows the latest version you published.
+
+### 4. Build and fix from Engram (experimental)
+
+Under **Coming up** there is a bar: type a task, pick the project, press Enter. In the Mac app this opens
+[Claude Code](https://docs.claude.com/en/docs/claude-code) in that project's folder, in a terminal inside Engram, with
+your task already sent. You approve its edits and commands there exactly as in a normal terminal. Hover an item under
+Coming up and click **fix** to fill the bar with it. **Hide** keeps the session running; **End session** stops it.
+
+Set it up once:
+
+1. Install Claude Code: `npm install -g @anthropic-ai/claude-code` (sign in the first time it opens).
+2. Clone the projects you want to work on, then list them in `brain.json`:
+
+   ```json
+   {"name": "Ada", "projects": {"Lighthouse": "~/code/lighthouse", "Garden Bot": "~/code/garden-bot"}}
+   ```
+
+   A key can be a page or a folder of your vault, so a Coming-up item that links to that page picks the right project.
+3. The first time you press Enter, allow Engram **full access**. The Claude desktop app warns that this lets the app
+   run programs and change files: Engram uses it only to start Claude Code in the folders you listed.
+
+In a browser or on your phone nothing can run, so the same bar asks your brain instead.
 
 ## Privacy
 

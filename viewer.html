@@ -483,9 +483,14 @@ function brainPoint(r){
       l = Math.sqrt(l); x /= l; y /= l; z /= l;
       if(x*side < 0) x *= .79;                     // flat inner wall along the fissure
       if(y < 0) y *= .72;                          // flatter underside
+      // two octaves of folds: broad gyri, and finer wrinkles on top of them
       const fold = Math.sin(9*x + 3*Math.sin(7*z))*Math.sin(8*y + 5*z + 2*Math.sin(6*x));
+      const fine = Math.sin(21*x + 4*Math.sin(13*z) + 1.3)*Math.sin(19*y - 9*z + 3*Math.sin(11*x));
       if(Math.abs(fold) < .16 && r() < .75) continue;   // sulci: the dark grooves between folds
-      const d = (1 - .1*r()*r())*(1 + .035*fold);
+      if(Math.abs(fine) < .1 && r() < .45) continue;
+      if(y > .15 && Math.abs(z - (.02 - .22*y)) < .035 && r() < .85) continue;   // central sulcus, over the top
+      if(Math.abs(x*side) > .35 && z > -.35 && Math.abs(y - (-.18 + .3*z)) < .045 && r() < .85) continue;   // lateral fissure above the temporal lobe
+      const d = (1 - .1*r()*r())*(1 + .035*fold + .015*fine);
       const px = side*.36 + x*.42*d, py = .08 + y*.6*d - .06*z, pz = z*.95*d;
       return {x:px, y:py + .16, z:pz, part:"c"};
     }
@@ -499,6 +504,38 @@ function brainPoint(r){
     const h = r(), a = r()*6.283, rad = .1*(1 - .35*h)*Math.sqrt(r());  // brainstem
     return {x:Math.cos(a)*rad, y:-.16 - h*.55, z:-.3 + Math.sin(a)*rad - h*.08, part:"s"};
   }
+}
+// Below the brainstem: a gently curved spinal cord inside a column of vertebrae, with nerve roots between them.
+// These dots only decorate the brain view; no idea sits on the spine.
+const SP0 = -.7, SP1 = -1.42, NV = 16;
+const spineAxis = h => ({x:0, y:SP0 + (SP1 - SP0)*h, z:-.38 - .03*h + .06*Math.sin(h*Math.PI*1.7)});
+function spinePoint(r){
+  const u = r(), sp = (h, x, y, z, kind) => { const c = spineAxis(h); return {x:c.x + x, y:c.y + y, z:c.z + z, part:"sp", kind, h}; };
+  if(u < .15){                                    // the cord
+    const h = r(), a = r()*6.283, rad = .028*(1 - .3*h)*(.8 + .2*r());
+    return sp(h, Math.cos(a)*rad, 0, Math.sin(a)*rad, "cord");
+  }
+  const i = Math.floor(r()*NV), hc = (i + .55)/NV, s = 1/NV, w = 1 + .5*hc;   // vertebrae grow larger down the column
+  if(u < .82){
+    const v = r();
+    if(v < .5){                                   // body: a short drum in front of the cord
+      const h = hc + (r() - .5)*s*.6, a = r()*6.283, rr = .06*w*(r() < .82 ? 1 : Math.sqrt(r()));
+      return sp(h, Math.cos(a)*rr, 0, .085*w + Math.sin(a)*rr*.8, "v");
+    }
+    if(v < .7){                                   // arch around the back of the cord
+      const h = hc + (r() - .5)*s*.35, a = Math.PI + r()*Math.PI, rr = .045*w;
+      return sp(h, Math.cos(a)*rr, 0, Math.sin(a)*rr, "v");
+    }
+    if(v < .85){                                  // spinous process, pointing back and down
+      const k = r();
+      return sp(hc + k*s*.5, (r() - .5)*.012, 0, -.045*w - k*.1*w, "v");
+    }
+    const side = r() < .5 ? -1 : 1, k = r();      // transverse processes, out to the sides
+    return sp(hc + (r() - .5)*s*.2, side*(.04*w + k*.08*w), 0, -.012, "v");
+  }
+  const side = r() < .5 ? -1 : 1, k = Math.pow(r(), .8), hb = hc + s*.5;   // nerve roots between the vertebrae
+  const len = .2 + .1*hb, fork = r() < .4 ? (r() - .5)*.12*k : 0;
+  return sp(hb + k*k*.07, side*(.03 + k*len), -k*k*.04 + fork, .02 + k*.05 + fork*.5, "n");
 }
 const LOBES = [["Frontal",-.36,.48,.72],["Parietal",.36,.78,-.25],["Temporal",-.74,-.06,.15],["Occipital",.32,.34,-.9],
                ["Frontal",.36,.48,.72],["Parietal",-.36,.78,-.25],["Temporal",.74,-.06,.15],["Occipital",-.32,.34,-.9]];
@@ -556,8 +593,29 @@ const NBIN = 36, BIN = Array.from({length:NBIN}, (_, i) => { const u = i/(NBIN-1
 const binOf = (x, y, z) => { const u = clamp((.95 - z/BR)/1.9 + (y/BR)*.12 + (x/BR)*.05, 0, 1); return Math.round(u*(NBIN-1)); };
 for(const p of [...ideas, ...Object.values(pageOf)]) p.bin = binOf(p.B.x, p.B.y, p.B.z);
 // extra dots that exist only in the brain, so it reads as a dense shape
-const bdust = Array.from({length:9000}, () => { const q = brainPoint(rB), x = q.x*BR, y = q.y*BR, z = q.z*BR, a = rB()*6.283, r = 260 + rB()*420;
-  return {bx:x, by:y, bz:z, gx:Math.cos(a)*r, gy:gauss(rB)*90, gz:Math.sin(a)*r, st:rB(), s:.5 + rB()*.8, ph:rB()*7, bin:binOf(x, y, z)}; }).sort((a, b) => a.bin - b.bin);
+const bdust = Array.from({length:17500}, (_, i) => { const q = i < 13000 ? brainPoint(rB) : spinePoint(rB), x = q.x*BR, y = q.y*BR, z = q.z*BR, a = rB()*6.283, r = 260 + rB()*420;
+  return {bx:x, by:y, bz:z, gx:Math.cos(a)*r, gy:gauss(rB)*90, gz:Math.sin(a)*r, st:rB(), s:(q.part === "sp" && q.kind === "n" ? .35 : .5) + rB()*.8, ph:rB()*7, bin:binOf(x, y, z), part:q.part, h:q.h}; }).sort((a, b) => a.bin - b.bin);
+// neural pathways: short chains across the cortex that light up one after another in the brain view
+const paths = [];
+{ const cx = bdust.filter(p => p.part === "c");
+  for(let n = 0; n < 240; n++){
+    let p = cx[Math.floor(rB()*cx.length)], dir = null; const pts = [p];
+    for(let j = 0; j < 5; j++){
+      let best = null, bs = 1e9;
+      for(let k = 0; k < 50; k++){ const q = cx[Math.floor(rB()*cx.length)], dx = q.bx - p.bx, dy = q.by - p.by, dz = q.bz - p.bz, d = Math.hypot(dx, dy, dz);
+        if(d < 14 || d > 48) continue;
+        const turn = dir ? 1 - (dx*dir[0] + dy*dir[1] + dz*dir[2])/d : 0, sc = Math.abs(d - 28) + turn*30;
+        if(sc < bs){ bs = sc; best = q; } }
+      if(!best) break;
+      const d = Math.hypot(best.bx - p.bx, best.by - p.by, best.bz - p.bz); dir = [(best.bx - p.bx)/d, (best.by - p.by)/d, (best.bz - p.bz)/d];
+      pts.push(best); p = best;
+    }
+    if(pts.length > 3) paths.push({pts:pts.map(q => ({x:q.bx, y:q.by, z:q.bz, ph:q.ph})), sp:.6 + rB()*.8, off:rB()*20, col:BIN[pts[0].bin]});
+  }
+}
+// signals that run up the spinal cord and burst into the brain
+const signals = Array.from({length:5}, (_, i) => ({off:i/5*1.7 + rB()*.2, sp:.9 + rB()*.25}));
+const sigTarget = (s, cyc) => paths[Math.floor(rng(cyc*97 + s.off*1e4)()*paths.length)];
 pageStars.forEach(p => ideas.filter(i => i.page === p.n).slice(0,1).forEach(i => cons.push([p, i])));
 const seen = new Set(), links = [];
 for(const n of names) for(const m of NOTES[n].links){ const k = [n,m].sort().join("\u0001"); if(!seen.has(k) && NOTES[m]){ seen.add(k); links.push([pageOf[n], pageOf[m]]); } }
@@ -575,30 +633,51 @@ dust.forEach((d, i) => { const q = freePts.length ? freePts[i % freePts.length] 
 dust.sort((a, b) => a.bin - b.bin);
 const swirl = Array.from({length:1100}, () => { const r = 40 + Math.pow(R0(), 1.5)*120; return {r, th:R0()*6.28, y:gauss(R0)*2.5, s:.4+R0()*.7, ph:R0()*7, w:.22*Math.pow(60/r, 1.3)}; });
 const comets = Array.from({length:14}, () => ({R:.42 + R0()*.5, k:.86 + R0()*.14, tilt:(R0()-.5)*.5, p:R0()*6.28, sp:(.06 + R0()*.1)*(R0() < .5 ? -1 : 1), len:.35 + R0()*.75, a:.35 + R0()*.5}));
-const bgStars = Array.from({length:380}, () => ({x:R0(), y:R0(), s:R0()*1.1+.2, a:R0()*.4+.05, ph:R0()*7}));
+// background stars in three depths: the nearer ones are fewer, brighter and drift more as the camera turns
+const STAR_TINT = ["255,255,255","205,218,255","255,228,200","225,205,255"];
+const bgStars = Array.from({length:1100}, () => { const l = R0(), L = l < .64 ? 0 : l < .94 ? 1 : 2;
+  return {x:R0(), y:R0(), L, s:[.55,.95,1.5][L]*(.6 + R0()*.7), a:[.2,.34,.6][L]*(.35 + R0()*.65), ph:R0()*7, tw:.6 + R0()*1.8, c:`rgb(${STAR_TINT[Math.floor(R0()*4)]})`}; });
+let shoot = null, nextShoot = 5000;
 
 // ---------- camera ----------
 const cv = $("c"), g = cv.getContext("2d");
-let W = 0, H = 0, dpr = 1, F = 1, neb = null;
+let W = 0, H = 0, dpr = 1, F = 1, neb = null, vig = null;
 const HOME = {yaw:.55, pitch:.14, dist:900, tx:0, ty:0, tz:0};
 const view = {...HOME}, cur = {...HOME, dist:2000};
 let paused = RM, focus = null, hover = null, selected = null;
 function resize(){
   dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W*dpr; cv.height = H*dpr;
-  F = Math.min(W, H*1.4)*1.0; neb = nebula();
+  F = Math.min(W, H*1.4)*1.0; neb = nebula(); vig = vignette();
 }
+// the far sky: a soft band of coloured gas crossing the view, cut by dark dust lanes and dusted with faint stars
 function nebula(){
-  const c = document.createElement("canvas"), w = c.width = Math.ceil(W*.5), h = c.height = Math.ceil(H*.5), x = c.getContext("2d"), r = rng(3);
+  const c = document.createElement("canvas"), w = c.width = Math.ceil(W*.6), h = c.height = Math.ceil(H*.6), x = c.getContext("2d"), r = rng(3), sc = Math.max(w, h)/700;
+  const PAL = ["110,80,220","70,110,230","40,160,180","200,90,160","235,150,90"];
+  const band = f => h*(.8 - .58*f) + h*.05*Math.sin(f*7.3);
+  const blob = (bx, by, rad, col, a) => { const gr = x.createRadialGradient(bx,by,0,bx,by,rad); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`);
+    x.fillStyle = gr; x.beginPath(); x.arc(bx,by,rad,0,7); x.fill(); };
   x.globalCompositeOperation = "lighter";
-  for(let i = 0; i < 90; i++){
-    const cx = w*(.15 + r()*.7), cy = h*(.15 + r()*.7), rad = (40 + r()*160)*(w/700), a = .004 + r()*.012;
-    const gr = x.createRadialGradient(cx,cy,0,cx,cy,rad); gr.addColorStop(0, `rgba(170,165,160,${a})`); gr.addColorStop(1, "rgba(170,165,160,0)");
-    x.fillStyle = gr; x.beginPath(); x.arc(cx,cy,rad,0,7); x.fill();
+  for(let i = 0; i < 70; i++) blob(w*r(), h*r(), (40 + r()*170)*sc, "170,165,175", .003 + r()*.008);
+  for(let i = 0; i < 260; i++){
+    const f = r(), bx = w*(-.1 + 1.2*f), by = band(f) + gauss(r)*h*.085*(1 + .5*Math.sin(f*9));
+    blob(bx, by, (25 + r()*130)*sc, PAL[Math.min(PAL.length-1, Math.floor(clamp(f*.75 + r()*.4, 0, .999)*PAL.length))], .006 + r()*.017);
   }
+  for(let i = 0; i < 26; i++){ const f = r(); blob(w*(-.1 + 1.2*f), band(f) + gauss(r)*h*.03, (8 + r()*26)*sc, "255,235,220", .02 + r()*.04); }
+  x.globalCompositeOperation = "destination-out";
+  for(let i = 0; i < 90; i++){ const f = r(); blob(w*(-.1 + 1.2*f), band(f) + h*.012 + gauss(r)*h*.022, (10 + r()*46)*sc, "0,0,0", .12 + r()*.25); }
+  x.globalCompositeOperation = "lighter"; x.fillStyle = "#fff";
+  for(let i = 0; i < 1400; i++){ const f = r(), by = band(f) + gauss(r)*h*.07; x.globalAlpha = .04 + Math.pow(r(), 3)*.4; x.fillRect(w*(-.1 + 1.2*f), by, .7, .7); }
+  x.globalAlpha = 1;
+  return c;
+}
+function vignette(){
+  const c = document.createElement("canvas"), w = c.width = Math.ceil(W*.25), h = c.height = Math.ceil(H*.25), x = c.getContext("2d");
+  const gr = x.createRadialGradient(w/2, h/2, Math.min(w, h)*.35, w/2, h/2, Math.hypot(w, h)*.55);
+  gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,.6)"); x.fillStyle = gr; x.fillRect(0, 0, w, h);
   return c;
 }
 addEventListener("resize", resize); resize();
-let cyw, syw, cpi, spi;
+let cyw, syw, cpi, spi, SHY = 0, DM = 1;
 // ---------- opening intro ----------
 // About 3.4 s: stars spiral in from far out and settle, the camera sweeps down from above, the mark dissolves,
 // then the UI rises in. Any click, key or scroll hurries it to the end. Reduced motion skips it.
@@ -619,9 +698,9 @@ const ik = o => IP >= 1 ? 1 : ease3(clamp((IP - (o.ph === undefined ? 3.5 : o.ph
 function proj(x,y,z,o){
   if(IP < 1){ const k = ik(o), sp = 1 + 1.7*(1 - k), a = (1 - k)*1.5, c = Math.cos(a), s = Math.sin(a), x0 = x*sp, z0 = z*sp;
     x = x0*c - z0*s; z = x0*s + z0*c; y *= 1 + .8*(1 - k); o.ik = k; }
-  const dx = x-cur.tx, dy = y-cur.ty, dz = z-cur.tz;
+  const dx = x-cur.tx, dy = y-cur.ty-SHY, dz = z-cur.tz;
   const x1 = dx*cyw - dz*syw, z1 = dx*syw + dz*cyw;
-  const y2 = dy*cpi + z1*spi, z2 = -dy*spi + z1*cpi, d = z2 + cur.dist;
+  const y2 = dy*cpi + z1*spi, z2 = -dy*spi + z1*cpi, d = z2 + cur.dist*DM;
   if(d < 30){ o.v = 0; return o; }
   const s = F/d; o.sx = W/2 + x1*s; o.sy = H/2 - y2*s; o.sc = s; o.d = d; o.v = 1; return o;
 }
@@ -753,6 +832,44 @@ for(const f of groups){
   b.innerHTML = `<b>${esc(f)}</b><small>${ideas.filter(i => NOTES[i.page].folder === f).length} ideas<span class="lobe">${lobeOf[f] ? " · " + esc(lobeOf[f]) : ""}</span></small>`;
   b.onclick = () => flyGroup(f); $("labels").appendChild(b); gl[f] = b;
 }
+// ---------- neural activity in the brain view ----------
+// Pathways across the cortex fire one after another: a bright head runs along the chain and leaves a fading trail.
+// Signals climb the spinal cord, pass up the brainstem and set off a pathway where they arrive.
+function trail(P, prog, len, col, al){
+  // P: projected nodes; prog: how far the head has got, in segments; len: trail length in segments
+  const n = P.length - 1, at = u => { u = clamp(u, 0, n); const i = Math.min(n - 1, Math.floor(u)), f = u - i, a = P[i], b = P[i+1]; return [a.sx + (b.sx - a.sx)*f, a.sy + (b.sy - a.sy)*f]; };
+  const STEPS = 10; let prev = at(prog - len);
+  g.strokeStyle = col; g.lineCap = "round";
+  for(let j = 1; j <= STEPS; j++){ const u = prog - len*(1 - j/STEPS); if(u < 0){ prev = at(u); continue; } const q = at(u);
+    g.globalAlpha = al*Math.pow(j/STEPS, 2)*.9; g.lineWidth = .4 + 1.4*j/STEPS; g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(q[0], q[1]); g.stroke(); prev = q; }
+  if(prog >= 0 && prog <= n){ const [hx, hy] = at(prog), gr = g.createRadialGradient(hx, hy, 0, hx, hy, 9);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.25, col); gr.addColorStop(1, "rgba(0,0,0,0)");
+    g.globalAlpha = al; g.fillStyle = gr; g.beginPath(); g.arc(hx, hy, 9, 0, 7); g.fill(); }
+}
+const SPINE_PTS = Array.from({length:40}, (_, i) => ({...spineAxis(1 - i/39)}));
+SPINE_PTS.push({x:0, y:-.45, z:-.34}, {x:0, y:-.16, z:-.3});   // up the brainstem
+function neural(t, A, BRE, SIG){
+  if(A <= .01) return;
+  g.globalCompositeOperation = "lighter";
+  const pj = (q, o) => proj(q.x*BRE, q.y*BRE, q.z*BRE, o);
+  const forced = new Map();
+  for(const {s, pr, cyc} of SIG){
+    if(pr < 1.15){   // climbing: the cord, then the brainstem
+      const P = SPINE_PTS.map(q => pj({x:q.x*BR, y:q.y*BR, z:q.z*BR}, {}));
+      if(P.every(p => p.v)) trail(P, pr/1.15*(P.length - 1), 5, "rgba(120,220,255,1)", A);
+    } else { const tp = sigTarget(s, cyc), u = (pr - 1.15)/.55; if(tp) forced.set(tp, u);
+      const b = proj(0, -.16*BR*BRE, -.3*BR*BRE, {}), r = 6 + u*40;
+      if(b.v){ g.globalAlpha = A*(1 - u)*.5; g.strokeStyle = "rgba(150,220,255,1)"; g.lineWidth = 1.2; g.beginPath(); g.arc(b.sx, b.sy, r*b.sc*1.4, 0, 7); g.stroke(); } }
+  }
+  for(const p of paths){
+    const f = forced.get(p), ph = f ?? ((t*.00022*p.sp + p.off) % 3.4);
+    if(ph >= 1) continue;
+    const P = p.pts.map(q => pj(q, q));
+    if(!P.every(q => q.v)) continue;
+    trail(P, ph*(P.length - 1 + 2.2), 2.2, f !== undefined ? "rgba(170,230,255,1)" : p.col, A*(f !== undefined ? 1 : .8));
+  }
+  g.globalAlpha = 1;
+}
 function frame(now){
   const raw = Math.max(0, now - last), dt = Math.min(50, raw); last = now;
   if(!paused) clock += dt;
@@ -765,14 +882,18 @@ function frame(now){
   for(const k of ["yaw","pitch","dist","tx","ty","tz"]) cur[k] += (view[k]-cur[k])*L;
   if(IP < 1){ const e = easeIO(IP), r = 1 - e;   // sweep down from above and round to the home view
     Object.assign(cur, {yaw:view.yaw - 1.25*r, pitch:view.pitch + (1.1 - view.pitch)*r, dist:view.dist + 1100*r, tx:view.tx, ty:view.ty, tz:view.tz}); }
+  const atHome = BRAIN && Math.abs(view.tx) + Math.abs(view.ty) + Math.abs(view.tz) < 1;
+  SHY += ((atHome ? -.3*BR : 0) - SHY)*L; DM += ((atHome ? 1.42 : 1) - DM)*L;
   cyw = Math.cos(cur.yaw); syw = Math.sin(cur.yaw); cpi = Math.cos(cur.pitch); spi = Math.sin(cur.pitch);
-  const unit = F/cur.dist;
+  const unit = F/(cur.dist*DM);
   // galaxy (0) to brain (1): each star leaves at its own moment, so the shape pours from one into the other
   MORPH = clamp(MORPH + (BRAIN ? 1 : -1)*dt/(RM ? 1 : 1800), 0, 1);
   const M = MORPH, ease = k => k*k*(3 - 2*k), kOf = p => ease(clamp((M - p.st*.35)/.65, 0, 1));
+  const BRE = 1 + .008*Math.sin(t*.0011)*M;   // the brain breathes, very slightly
+  for(let b = 0; b < NBIN; b++) WAVE[b] = .8 + .55*Math.pow(.5 + .5*Math.sin(t*.0013 - b*.28), 10);
   if(M > 0 || morphWas > 0){
-    for(const p of ideas){ const k = kOf(p); p.k = k; p.x = p.G.x + (p.B.x - p.G.x)*k; p.y = p.G.y + (p.B.y - p.G.y)*k; p.z = p.G.z + (p.B.z - p.G.z)*k; }
-    for(const n of names){ const p = pageOf[n], k = kOf(p); p.k = k; p.x = p.G.x + (p.B.x - p.G.x)*k; p.y = p.G.y + (p.B.y - p.G.y)*k; p.z = p.G.z + (p.B.z - p.G.z)*k; }
+    for(const p of ideas){ const k = kOf(p); p.k = k; p.x = p.G.x + (p.B.x*BRE - p.G.x)*k; p.y = p.G.y + (p.B.y*BRE - p.G.y)*k; p.z = p.G.z + (p.B.z*BRE - p.G.z)*k; }
+    for(const n of names){ const p = pageOf[n], k = kOf(p); p.k = k; p.x = p.G.x + (p.B.x*BRE - p.G.x)*k; p.y = p.G.y + (p.B.y*BRE - p.G.y)*k; p.z = p.G.z + (p.B.z*BRE - p.G.z)*k; }
     for(const f in gposB){ const a = gposG[f] || gposG.Core, b = gposB[f], k = ease(M); gpos[f] = {x:a.x + (b.x - a.x)*k, y:a.y + (b.y - a.y)*k, z:a.z + (b.z - a.z)*k}; }
   }
   morphWas = M;
@@ -780,9 +901,33 @@ function frame(now){
   g.setTransform(dpr,0,0,dpr,0,0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
   g.fillStyle = "#050506"; g.fillRect(0,0,W,H);
   // far sky
-  g.globalAlpha = .8; g.drawImage(neb, -W*.05 - Math.sin(cur.yaw)*W*.03, -H*.05, W*1.1, H*1.1);
-  g.fillStyle = "#fff";
-  for(const s of bgStars){ g.globalAlpha = s.a*(.6 + .4*Math.sin(t*.0012 + s.ph)); g.fillRect(((s.x*W - cur.yaw*30) % W + W) % W, s.y*H, s.s, s.s); }
+  g.globalAlpha = .85 + .1*Math.sin(t*.0002);
+  g.drawImage(neb, -W*.12 - Math.sin(cur.yaw)*W*.05, -H*.12 + (cur.pitch - .14)*H*.1, W*1.24, H*1.24);
+  g.globalCompositeOperation = "lighter";
+  const PAR = [18, 42, 90];
+  for(const s of bgStars){
+    const x = ((s.x*W - cur.yaw*PAR[s.L]) % W + W) % W, y = ((s.y*H + (cur.pitch - .14)*PAR[s.L]*2) % H + H) % H, tw = .55 + .45*Math.sin(t*.0012*s.tw + s.ph);
+    g.globalAlpha = s.a*tw; g.fillStyle = s.c; g.fillRect(x, y, s.s, s.s);
+    if(s.L === 2 && s.a > .45){ const len = s.s*3.5*tw; g.globalAlpha = s.a*tw*.35; g.fillRect(x - len + s.s/2, y + s.s/2 - .25, len*2, .5); g.fillRect(x + s.s/2 - .25, y - len + s.s/2, .5, len*2); }
+  }
+  // now and then a shooting star
+  if(!shoot && t > nextShoot && !RM){ const a = (Math.random() < .5 ? .35 : Math.PI - .35) + (Math.random() - .5)*.4;
+    shoot = {t0:t, x:W*(.15 + Math.random()*.7), y:H*(.05 + Math.random()*.35), dx:Math.cos(a), dy:Math.sin(a), v:.5 + Math.random()*.4, len:90 + Math.random()*120, dur:650 + Math.random()*450}; }
+  if(shoot){ const u = (t - shoot.t0)/shoot.dur;
+    if(u >= 1 || u < 0){ shoot = null; nextShoot = t + 6000 + Math.random()*10000; }
+    else { const hx = shoot.x + shoot.dx*shoot.v*(t - shoot.t0), hy = shoot.y + shoot.dy*shoot.v*(t - shoot.t0), fa = Math.sin(u*Math.PI);
+      const gr = g.createLinearGradient(hx, hy, hx - shoot.dx*shoot.len, hy - shoot.dy*shoot.len);
+      gr.addColorStop(0, "rgba(255,255,255,.9)"); gr.addColorStop(1, "rgba(180,200,255,0)");
+      g.globalAlpha = fa; g.strokeStyle = gr; g.lineWidth = 1.2; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - shoot.dx*shoot.len, hy - shoot.dy*shoot.len); g.stroke(); } }
+  // in the brain view a faint glow sits behind the brain and down the spine
+  if(M > 0){ const c0 = proj(0, .1*BR, -.05*BR, {}), c1 = proj(0, -1.05*BR, -.38*BR, {});
+    if(c0.v){ const R = BR*1.5*c0.sc, gr = g.createRadialGradient(c0.sx, c0.sy, 0, c0.sx, c0.sy, R);
+      gr.addColorStop(0, `rgba(120,100,255,${.13*M})`); gr.addColorStop(.5, `rgba(60,140,255,${.05*M})`); gr.addColorStop(1, "rgba(60,140,255,0)");
+      g.globalAlpha = 1; g.fillStyle = gr; g.beginPath(); g.arc(c0.sx, c0.sy, R, 0, 7); g.fill(); }
+    if(c1.v){ const R = BR*.8*c1.sc, gr = g.createRadialGradient(c1.sx, c1.sy, 0, c1.sx, c1.sy, R);
+      gr.addColorStop(0, `rgba(80,200,255,${.07*M})`); gr.addColorStop(1, "rgba(80,200,255,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(c1.sx, c1.sy, R, 0, 7); g.fill(); } }
+  g.globalCompositeOperation = "source-over";
 
   const bh = proj(0,0,0,{}), dB = bh.v && M < 1 ? bh.d : 1e9;
   // comets on long orbits
@@ -803,10 +948,12 @@ function frame(now){
   // project everything once
   for(const p of swirl){ const a = p.th + t*.001*p.w; proj(Math.cos(a)*p.r, p.y, Math.sin(a)*p.r, p); }
   for(const p of dust){ const a = p.th + t*.001*p.w, gx = Math.cos(a)*p.r, gz = Math.sin(a)*p.r;
-    if(M > 0){ const k = kOf(p); p.k = k; proj(gx + (p.bx - gx)*k, p.y + (p.by - p.y)*k, gz + (p.bz - gz)*k, p); } else { p.k = 0; proj(gx, p.y, gz, p); } }
-  if(M > 0) for(const p of bdust){ const k = kOf(p); p.k = k; if(!k){ p.v = 0; continue; } proj(p.gx + (p.bx - p.gx)*k, p.gy + (p.by - p.gy)*k, p.gz + (p.bz - p.gz)*k, p); }
+    if(M > 0){ const k = kOf(p); p.k = k; proj(gx + (p.bx*BRE - gx)*k, p.y + (p.by*BRE - p.y)*k, gz + (p.bz*BRE - gz)*k, p); } else { p.k = 0; proj(gx, p.y, gz, p); } }
+  if(M > 0) for(const p of bdust){ const k = kOf(p); p.k = k; if(!k){ p.v = 0; continue; } proj(p.gx + (p.bx*BRE - p.gx)*k, p.gy + (p.by*BRE - p.gy)*k, p.gz + (p.bz*BRE - p.gz)*k, p); }
   for(const p of ideas){ proj(p.x, p.y, p.z, p); p.al = vis(p); if(!p.al) p.v = 0; }
   for(const p of pageStars){ proj(p.x, p.y, p.z, p); p.al = vis(p); if(!p.al) p.v = 0; }
+  const SIG = M > .3 ? signals.map(s => { const pr = (t*.00022*s.sp + s.off) % 1.7; return {s, pr, cyc:Math.floor((t*.00022*s.sp + s.off)/1.7)}; }) : [];
+  const sigH = SIG.filter(q => q.pr < 1).map(q => 1 - q.pr);
   const lit = hover ? (hover.page || hover.n) : selected, isLit = n => n === lit || askLit.has(n);
   // a star is being born while it fades in during time travel, or pulses for a few seconds after load if its page is new or changed
   const born = p => p.al < 1 ? 1 - p.al : fresh.has(p.page || p.n) && since > 0 && since < 7000 ? .5 + .5*Math.sin(since*.006) : 0;
@@ -831,7 +978,9 @@ function frame(now){
     if(M > 0) for(const set of [dust, bdust]){ let lb = -1;
       for(const p of set){ if(!p.v || !p.k || (p.d >= dB) !== far) continue; const z = p.s*clamp((F/p.d)/unit, .45, 1.8)*1.5;
         if(p.bin !== lb){ g.fillStyle = BIN[p.bin]; lb = p.bin; }
-        g.globalAlpha = p.k*(.6 + .4*Math.sin(t*.0015 + p.ph))*(IP < 1 ? p.ik : 1); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); } }
+        let a = p.k*(.6 + .4*Math.sin(t*.0015 + p.ph))*WAVE[p.bin]*(IP < 1 ? p.ik : 1);
+        if(p.part === "sp"){ let gl = 0; for(const h of sigH) gl += Math.exp(-(p.h - h)*(p.h - h)*700); a *= .75 + 1.6*gl; }
+        g.globalAlpha = Math.min(1, a); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); } }
     g.fillStyle = "#fff";
     if(M < 1) for(const p of swirl){ if(!p.v || (p.d >= dB) !== far) continue; const z = p.s*clamp((F/p.d)/unit, .35, 1.5);
       g.globalAlpha = .5*(1 - M)*(.6 + .4*Math.sin(t*.002 + p.ph))*(IP < 1 ? p.ik : 1); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); }
@@ -852,7 +1001,9 @@ function frame(now){
   let bhInfo = null;
   if(bh.v && M < .98) bhInfo = blackHole(bh.sx, bh.sy, bh.sc*Math.pow(1 - M, 1.6), t);
   g.globalCompositeOperation = "lighter"; dots(false);
+  if(M > .05) neural(t, Math.pow(M, 3)*(IP < 1 ? IP*IP : 1), BRE, SIG);
   g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  g.drawImage(vig, 0, 0, W, H);
   if(IP < .45){ g.globalAlpha = 1 - ease3(IP/.45); g.fillStyle = "#050506"; g.fillRect(0,0,W,H); g.globalAlpha = 1; }
 
   // labels in space
@@ -871,6 +1022,7 @@ function frame(now){
 let bhHit = null;
 // ---------- galaxy or brain ----------
 let BRAIN = store.get("brain", false), MORPH = BRAIN ? 1 : 0, morphWas = -1;
+const WAVE = new Float32Array(36);
 function setBrain(on){
   BRAIN = on; store.set("brain", on); document.body.classList.toggle("brain", on);
   $("viewBtn").textContent = on ? "Galaxy" : "Brain";

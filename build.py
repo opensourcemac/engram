@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a galaxy view (brain.html) from a folder of Markdown notes.
 
-    python3 build.py [VAULT] [-o OUT]
+    python3 build.py [VAULT] [-o OUT] [--demo]
 
 VAULT defaults to ./example-vault. OUT defaults to VAULT/brain.html.
 Optional VAULT/brain.json: {"name": "Ada", "order": ["Projects", "Log"]}; "title" (default "Engram") names the page and the desktop app.
@@ -35,6 +35,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("vault", nargs="?", default=str(ENGINE / "example-vault"))
     ap.add_argument("-o", "--out")
+    ap.add_argument("--demo", action="store_true", help="for a public demo: leave out the vault and engine paths")
     a = ap.parse_args()
     vault = pathlib.Path(a.vault).expanduser().resolve()
     out = pathlib.Path(a.out).expanduser() if a.out else vault / "brain.html"
@@ -51,7 +52,8 @@ def main():
     cfg = json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else {}
     cfg.setdefault("title", "Engram")
     # where the notes and the engine live, so the desktop app can save edits and rebuild
-    cfg["vault"], cfg["engine"] = str(vault), str(ENGINE)
+    if not a.demo:
+        cfg["vault"], cfg["engine"] = str(vault), str(ENGINE)
 
     js = lambda v: json.dumps(v, ensure_ascii=False).replace("</", "<\\/")
     html = (ENGINE / "viewer.html").read_text(encoding="utf-8")

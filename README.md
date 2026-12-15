@@ -6,7 +6,9 @@
 
 <p align="center"><sub><i>engram</i>: the trace a memory leaves in the brain.</sub></p>
 
-<p align="center"><img src="assets/demo.gif" width="800" alt="Engram showing an example brain: a slowly turning galaxy of notes around a black hole, the time-travel slider replaying how the notes grew, a flight into one page, and the Home dashboard"></p>
+<p align="center"><a href="https://jackyg47.github.io/engram/"><b>Try the live demo →</b></a></p>
+
+<p align="center"><img src="assets/demo.gif" width="800" alt="Engram showing an example brain: a turning galaxy of notes around a black hole, time travel replaying how the notes grew, the stars pouring into a rainbow brain, a page with its prompt box, and the Home dashboard"></p>
 
 ---
 
@@ -146,13 +148,17 @@ and three more things work, all on your own Claude account with no API key:
 
 ### 1. Publish it as a private claude.ai page
 
-In Claude Code with the Claude artifacts connector turned on, ask:
+In [Claude Code](https://docs.claude.com/en/docs/claude-code), signed in with your claude.ai account and with the
+Claude artifacts connector turned on, run this from the `engram` folder:
 
-> Publish ~/my-brain/brain.html as a private artifact called "Engram", then declare the `sample` and `desktop`
-> capabilities on it.
+```bash
+claude "/publish ~/my-brain"
+```
 
-The page starts private: only you can open it. Keep its link. After you rebuild, ask Claude Code to republish the
-same artifact, or add that step to a weekly scheduled task.
+It builds `brain.html`, publishes it as a private page called Engram (or your `"title"`), turns on what the page
+needs (Claude, the desktop app, and any `"sources"`), and gives you the link. The page starts private: only you can
+open it. Run the same command after you change your notes and it updates the same page (it remembers the page in
+`~/my-brain/.engram-artifact.json`).
 
 ### 2. Ask it a question
 
@@ -200,6 +206,12 @@ In a browser or on your phone nothing can run, so the same bar asks your brain i
 
 Your notes never leave your machine unless you publish `brain.html` yourself. `brain.html` contains every note in
 full, so share it only with people who may read all of them. `.gitignore` keeps built `brain.html` files out of git.
+
+## Contributing
+
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). For security problems, see
+[SECURITY.md](SECURITY.md). The [live demo](https://jackyg47.github.io/engram/) is `docs/index.html`, built with
+`python3 build.py --demo -o docs/index.html`.
 
 ## Credits
 

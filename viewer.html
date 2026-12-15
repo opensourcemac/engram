@@ -53,7 +53,32 @@ body.time #timebar{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
 #greet{margin-top:26px;transition:opacity .6s var(--ease),transform .6s var(--ease)}
 #greet.hide{opacity:0;transform:translateY(-6px);pointer-events:none}
 #greet h1{margin:0 0 2px;font-size:22px;font-weight:510;letter-spacing:-.022em}
-#news{margin:14px 0 0;font-size:12px;color:var(--soft);line-height:1.45}
+#news{margin:14px 0 0;font-size:12px;color:var(--soft);line-height:1.55;max-width:310px;min-height:1.5em}
+#news a{color:#fff;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.25);text-underline-offset:3px}
+.typing::after{content:"";display:inline-block;width:6px;height:1.05em;margin-left:2px;vertical-align:-2px;background:var(--soft);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#chatBtn{position:fixed;top:16px;right:92px;z-index:3}
+/* chat */
+#chat{position:fixed;inset:0;z-index:7;display:grid;place-items:center;background:rgba(0,0,0,.32);opacity:0;pointer-events:none;transition:opacity .45s var(--ease)}
+#chat.open{opacity:1;pointer-events:auto}
+#chat .modal{display:flex;flex-direction:column;width:min(720px,94vw);height:min(80vh,720px);padding:0;overflow:hidden}
+#chat.open .modal{transform:none}
+#chat .mh{padding:14px 16px 10px;margin:0;border-bottom:1px solid var(--line)}
+#chat .mh h2{flex:1}
+#log{flex:1;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.msg{font-size:13.5px;line-height:1.6;color:var(--soft);max-width:92%;white-space:normal}
+.msg.me{align-self:flex-end;background:var(--panel2);border:1px solid var(--line2);border-radius:14px 14px 4px 14px;padding:8px 12px;color:var(--ink)}
+.msg.ai a{color:#fff;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}
+.msg.ai small{display:block;margin-top:4px;font:10px var(--mono);color:var(--faint)}
+.empty{margin:auto;text-align:center;color:var(--faint);font-size:12.5px;line-height:1.6;max-width:360px}
+.empty b{display:block;color:var(--soft);font-weight:500;font-size:14px;margin-bottom:6px}
+.sugs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
+.sugs button{font-size:11.5px}
+#cform{display:flex;gap:8px;align-items:flex-end;padding:10px 12px 12px;border-top:1px solid var(--line)}
+#cq{flex:1;resize:none;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);border-radius:12px;padding:9px 12px;font:13.5px/1.45 var(--font);outline:none;max-height:160px}
+#cq:focus{border-color:#4a4c52}
+#cform .pill{height:36px}
+#deep{display:flex;align-items:center;gap:5px;font:10px var(--mono);color:var(--faint);cursor:pointer;user-select:none;white-space:nowrap;padding-bottom:10px}
 #greet h5{margin:16px 0 6px;font:500 9.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
 .cu{display:grid;grid-template-columns:62px 1fr;gap:8px;font-size:11px;color:var(--soft);margin:3px 0;line-height:1.35;cursor:pointer}
 .cu b{font-weight:500;color:var(--dim);white-space:nowrap}.cu b.hot{color:var(--amber)}
@@ -211,6 +236,7 @@ body.focus .brandline{display:none}
   </section>
 </header>
 <button class="pill fade" id="homeBtn">Home</button>
+<button class="pill fade" id="chatBtn">Chat</button>
 <button class="pill fade" id="pagesBtn">Pages</button>
 
 <nav id="controls" class="fade" aria-label="View controls">
@@ -239,6 +265,11 @@ body.focus .brandline{display:none}
 </aside>
 <article id="doc" class="panel" aria-live="polite"><button class="x" data-close="doc" aria-label="Close note">×</button><div id="docbody"></div></article>
 
+<div id="chat" aria-hidden="true"><div class="modal" role="dialog" aria-label="Chat with your brain">
+  <div class="mh"><h2>Chat</h2><button class="pill" id="newChat">New chat</button><button class="x" data-close="chat" aria-label="Close">×</button></div>
+  <div id="log"></div>
+  <form id="cform" autocomplete="off"><label id="deep" title="Use a bigger model that thinks first: slower, uses more of your limits"><input type="checkbox" id="deepBox"> think</label><textarea id="cq" rows="1" placeholder="Ask anything about your notes…" aria-label="Message"></textarea><button class="pill" id="cSend">Send</button></form>
+</div></div>
 <div id="dash" aria-hidden="true"><div class="modal" role="dialog" aria-label="Home">
   <div class="mh"><h2>Home</h2><span class="date" id="today"></span><button class="pill" id="install" hidden>Install app</button><button class="x" data-close="dash" aria-label="Close">×</button></div>
   <input class="search" id="dq" type="search" placeholder="Search every page and idea, or ask a question and press Enter" aria-label="Search or ask" autocomplete="off">
@@ -619,7 +650,7 @@ $("back").onclick = overview;
 
 // ---------- panels ----------
 const openPanel = id => { for(const p of ["pages","doc"]) $(p).classList.toggle("open", p === id); };
-function closeAll(){ openPanel(null); $("dash").classList.remove("open"); }
+function closeAll(){ openPanel(null); $("dash").classList.remove("open"); $("chat")?.classList.remove("open"); }
 function openNote(n){
   if(!NOTES[n]) return;
   const note = NOTES[n], out = note.links.filter(m => NOTES[m]);
@@ -656,11 +687,12 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => {
   if(e.target.closest?.("#term")) return;   // keys typed in the Claude Code terminal belong to it
   if(e.key === "Escape"){
-    if($("dash").classList.contains("open")) $("dash").classList.remove("open");
+    if($("chat").classList.contains("open")) $("chat").classList.remove("open");
+    else if($("dash").classList.contains("open")) $("dash").classList.remove("open");
     else if($("doc").classList.contains("open")) closeNote();
     else if($("pages").classList.contains("open")) openPanel(null);
     else overview();
-  } else if(e.key === "/" && !/INPUT/.test(document.activeElement.tagName)){ e.preventDefault(); $("pagesBtn").click(); }
+  } else if(e.key === "/" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)){ e.preventDefault(); $("pagesBtn").click(); }
   else if(e.key === "Enter" && e.target.matches("a[data-n]")) openNote(e.target.dataset.n);
 });
 
@@ -680,12 +712,13 @@ const sig = n => (NOTES[n].meta.updated || "") + ":" + NOTES[n].body.length;
 const changed = snap ? names.filter(n => snap[n] !== sig(n)) : [];
 const added = snap ? names.filter(n => !(n in snap)) : [];
 const hr = now0.getHours();
-$("hello").textContent = `${hr < 5 ? "Evening" : hr < 12 ? "Morning" : hr < 18 ? "Afternoon" : "Evening"}${CFG.name ? ", " + CFG.name : ""}.`;
+const WEEKDAY = now0.toLocaleDateString("en-GB", {weekday: "long"}), PART = hr < 5 ? "night" : hr < 12 ? "morning" : hr < 18 ? "afternoon" : "evening";
+$("hello").textContent = `${hr < 5 ? "Up late" : hr < 12 ? "Good morning" : hr < 18 ? `Happy ${WEEKDAY}` : "Good evening"}${CFG.name ? ", " + CFG.name : ""}.`;
 $("who").textContent = CFG.name ? CFG.name + " · " : "";
 const fresh = new Set(snap ? [...changed, ...added] : []);
 $("since").textContent = lastVisit ? `Since you were last here · ${ago(Date.now() - lastVisit)}` : "First visit to your brain";
-$("news").innerHTML = !snap ? `${names.length} pages and ${ideas.length} ideas, mapped for the first time.`
-  : changed.length ? `${changed.length} page${changed.length > 1 ? "s" : ""} changed: ${changed.slice(0,3).map(n => `<a data-n="${esc(n)}" style="color:#fff;cursor:pointer">${esc(n)}</a>`).join(", ")}${changed.length > 3 ? "…" : ""}`
+const localNews = !snap ? `${names.length} pages and ${ideas.length} ideas, mapped for the first time.`
+  : changed.length ? `${changed.length} page${changed.length > 1 ? "s" : ""} changed: ${changed.slice(0,3).map(n => `[[${n}]]`).join(", ")}${changed.length > 3 ? "…" : ""}`
   : "Everything is where you left it; nothing new came in.";
 store.set("last", Date.now()); store.set("snap", Object.fromEntries(names.map(n => [n, sig(n)])));
 {
@@ -838,6 +871,124 @@ document.addEventListener("click", e => {
   if(list.length === 1) flyTo(pageOf[list[0]], 420);
   else if(list.length){ const c = list.reduce((a, n) => ({x:a.x + pageOf[n].x/list.length, y:a.y + pageOf[n].y/list.length, z:a.z + pageOf[n].z/list.length}), {x:0,y:0,z:0}); flyTo(c, 760); }
 });
+// ---------- typing ----------
+// Shows text as if typed. set() may be called again with a longer text while it streams in.
+const linkify = t => esc(t).replace(/\[\[([^\]|]+)\]\]/g, (_, n) => NOTES[n] ? `<a data-n="${esc(n)}" tabindex="0">${esc(n)}</a>` : esc(n)).replace(/\n/g, "<br>");
+function typer(el){
+  let want = "", shown = 0, raf = 0, done = false;
+  const step = () => {
+    shown = RM ? want.length : Math.min(want.length, shown + Math.max(1, Math.round((want.length - shown)/40)));
+    let t = want.slice(0, shown); const open = t.lastIndexOf("[["); if(open > t.lastIndexOf("]]")) t = t.slice(0, open);   // hide a half-typed link
+    el.innerHTML = linkify(t);
+    if(shown < want.length) raf = setTimeout(step, 18); else { raf = 0; el.classList.toggle("typing", !done); }
+  };
+  el.classList.add("typing");
+  return { set(t, end){ want = t; done = !!end; el.classList.add("typing"); if(!raf) step(); } };
+}
+
+// ---------- briefing ----------
+// On claude.ai and in the desktop app, Claude's quick model writes the greeting's summary from what changed,
+// recent sessions, the timeline, lessons and open loops. The prompt only changes with the notes and the part of
+// the day, so reloading replays the stored answer instead of asking again.
+const sect = (n, k) => NOTES[n] ? NOTES[n].body.slice(0, k) : "";
+function briefing(){
+  const sessions = (NOTES["Sessions"]?.body.split(/\n(?=## )/).slice(1, 5) || []).join("\n").slice(0, 2200);
+  const tl = NOTES[TIMELINE] ? NOTES[TIMELINE].body.split("\n").filter(l => /^\|/.test(l) && !/^\|[-:| ]+\|$/.test(l)).slice(-6).join("\n") : "";
+  const lessons = sect("Lessons Learned", 900);
+  const loops = $("coming").innerText.replace(/\bfix\b/g, "").slice(0, 900);
+  const ch = changed.slice(0, 6).map(n => `- [[${n}]]: ${plain(NOTES[n].body.replace(/^#.*\n/, "")).trim().slice(0, 160)}`).join("\n");
+  return `You write the short greeting summary on the home screen of ${CFG.name ? CFG.name + "'s" : "a person's"} second brain (their notes). The heading "${$("hello").textContent}" is already shown above your text: do not greet again.
+Write 2 to 4 short sentences, at most 70 words, plain text, warm and direct, in second person. Say what has been happening lately, one thing learned if there is one, and the most important thing that needs doing next. Mention 1 to 3 pages by writing their exact title in double square brackets, like [[Open Loops]]. Invent nothing that is not in the notes below.
+It is ${WEEKDAY} ${PART}, ${now0.toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"})}.
+
+Pages changed since the last visit:
+${ch || "(none)"}
+
+Latest work sessions (newest first):
+${sessions || "(none)"}
+
+Latest timeline rows:
+${tl || "(none)"}
+
+Lessons learned:
+${lessons || "(none)"}
+
+Coming up:
+${loops || "(nothing)"}`;
+}
+{
+  const ty = typer($("news"));
+  (async () => {
+    const sample = window.claude?.use ? await sampler() : null;
+    if(!sample) return ty.set(localNews, true);
+    try {
+      const r = await sample(briefing(), {modelTier: "quick", cache: {gcTime: 6*36e5}, onText: ({text}) => ty.set(text)});
+      ty.set(r.text, true);
+    } catch { ty.set(localNews, true); }
+  })();
+}
+
+// ---------- chat ----------
+// A conversation with Claude about the notes. Each message carries the best-matching notes; where the viewer
+// can run page tools, Claude can also search and open notes itself.
+let chatTurns = store.get("chat", []), chatAbort = null;
+const CHAT_RULES = () => `You are ${CFG.name ? CFG.name + "'s" : "the person's"} second-brain assistant inside Engram. Their notes are your only source about them and their work: answer from the notes you are given or find, and say plainly when the notes do not say. Help them find things, think problems through and plan next steps. Be brief and concrete; plain text with short paragraphs or "- " lists, no headings. Cite every page you use as [[Page Name]], spelled exactly as titled. Today is ${new Date().toDateString()}.
+The notes have ${names.length} pages in these groups: ${groups.join(", ")}. Page titles: ${names.join(", ")}.`;
+const TOOLS = [
+  {name: "search_notes", description: "Search all notes for words. Returns the best matching pages and lines.", inputSchema: {type: "object", properties: {query: {type: "string"}}, required: ["query"]},
+   execute: ({query}) => { const r = retrieve(String(query)); return {pages: r.pages, lines: r.lines.slice(0, 15).map(i => `${i.text} [[${i.page}]]`)}; }},
+  {name: "read_note", description: "Read one page of the notes in full, by its exact title.", inputSchema: {type: "object", properties: {title: {type: "string"}}, required: ["title"]},
+   execute: ({title}) => { const n = String(title); if(!NOTES[n]) throw new Error("No page titled " + n); return `${n} (${NOTES[n].folder}, updated ${NOTES[n].meta.updated || "?"})\n${NOTES[n].body.slice(0, 6000)}`; }},
+];
+function drawChat(){
+  const log = $("log");
+  if(!chatTurns.length){
+    const sugs = ["What should I work on today?", "What did I learn this month?", "Summarise everything about " + (names.find(n => /project/i.test(NOTES[n].folder)) || names[0])];
+    log.innerHTML = `<div class="empty"><b>Ask your brain anything</b>It reads your notes to find things, sum them up and work problems out with you.<div class="sugs">${sugs.map(q => `<button class="pill" data-sug="${esc(q)}">${esc(q)}</button>`).join("")}</div></div>`;
+    return;
+  }
+  log.innerHTML = chatTurns.map(t => t.role === "user" ? `<div class="msg me">${esc(t.show ?? t.content)}</div>` : `<div class="msg ai">${linkify(t.content)}</div>`).join("");
+  log.scrollTop = log.scrollHeight;
+}
+async function send(q){
+  const sample = await sampler();
+  chatTurns.push({role: "user", content: q, show: q}); drawChat();
+  const el = document.createElement("div"); el.className = "msg ai typing"; $("log").append(el); $("log").scrollTop = 1e9;
+  const ty = typer(el);
+  if(!sample){
+    const r = retrieve(q);
+    const t = r.pages.length ? `Chat needs Claude, which is there when Engram is opened on claude.ai or as its desktop app. These pages match best: ${r.pages.map(n => `[[${n}]]`).join(", ")}` : "Chat needs Claude, which is there when Engram is opened on claude.ai or as its desktop app.";
+    ty.set(t, true); chatTurns.pop(); return;
+  }
+  chatAbort?.abort(); chatAbort = new AbortController();
+  const ctx = retrieve(q);
+  const notes = ctx.pages.slice(0, 4).map(n => `### ${n} (${NOTES[n].folder}, updated ${NOTES[n].meta.updated || "?"})\n${NOTES[n].body.slice(0, 2000)}`).join("\n\n");
+  const turns = chatTurns.slice(-12).map(t => ({role: t.role, content: t.content}));
+  turns[turns.length - 1].content = `${q}\n\n[Notes that match this message]\n${notes || "(none matched; search if needed)"}`;
+  const input = [{role: "user", content: CHAT_RULES()}, {role: "assistant", content: "Understood."}, ...turns];
+  const limits = await sample.limits().catch(() => ({}));
+  const opts = {signal: chatAbort.signal, cache: false, modelTier: $("deepBox").checked ? "default" : "quick", onText: ({text}) => ty.set(text)};
+  if(limits.tools){ opts.tools = TOOLS; delete opts.cache; }
+  try {
+    const r = await sample(input, opts);
+    ty.set(r.text, true); chatTurns.push({role: "assistant", content: r.text}); store.set("chat", chatTurns.slice(-30));
+  } catch(e){
+    if(e.code === "cancelled") return;
+    ty.set(e.code === "rate_limited" ? "Claude is busy or you've reached a usage limit. Try again in a bit." : e.code === "not_granted" ? "Engram isn't allowed to use Claude here." : "That didn't go through" + (e.text ? ": " + e.text : ". Try again."), true);
+    chatTurns.pop();
+  }
+}
+function openChat(){ closeAll(); $("chat").classList.add("open"); drawChat(); setTimeout(() => $("cq").focus(), 60); }
+$("chatBtn").onclick = openChat;
+$("newChat").onclick = () => { chatAbort?.abort(); chatTurns = []; store.set("chat", []); drawChat(); $("cq").focus(); };
+$("cform").addEventListener("submit", e => { e.preventDefault(); const q = $("cq").value.trim(); if(!q) return; $("cq").value = ""; $("cq").style.height = ""; send(q); });
+$("cq").addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("cform").requestSubmit(); } });
+$("cq").addEventListener("input", () => { $("cq").style.height = ""; $("cq").style.height = $("cq").scrollHeight + "px"; });
+$("log").addEventListener("click", e => {
+  const s = e.target.closest("[data-sug]"); if(s){ send(s.dataset.sug); return; }
+  if(e.target.closest("[data-n]")) $("chat").classList.remove("open");   // the page opens behind; Chat brings the talk back
+});
+
 // ---------- build bar ----------
 // In the installed desktop app with full access, a task typed here opens Claude Code (the `claude` CLI) in that
 // project's folder, inside Engram, with the task already sent; you approve its edits and commands there as usual.

@@ -21,8 +21,11 @@ It was built for a brain that Claude (Claude Code or claude.ai) reads and keeps 
 - **Galaxy view**: drag to orbit, scroll to zoom, click a star to read its page, click a group to fly into it.
 - **Home dashboard**: page, idea and link counts, pages updated per day, ideas by group, most connected pages,
   recent activity and the newest session summaries.
-- **Greeting**: "Since you were last here" lists pages that changed since your last visit, and their stars pulse.
-  "Coming up" reads the `Needs attention` list in `Open Loops.md`.
+- **Greeting**: it greets you by the day and time and, on claude.ai or in the app, Claude types out a short briefing:
+  what changed, recent sessions, something you learned and what needs doing next. "Coming up" reads the
+  `Needs attention` list in `Open Loops.md`. Pages that changed since your last visit pulse in the galaxy.
+- **Chat**: a conversation with your notes. Claude searches and opens pages itself, cites them, and helps you work
+  things out. Tick **think** for a bigger model on harder questions.
 - **Time travel**: press the clock and watch the galaxy grow from your first note to today. Stars are dated by
   `created:` frontmatter, dated table rows (like a timeline), dated `## YYYY-MM-DD` headings, and the pages that link to them.
 - **Ask your brain**: type a question in the dashboard and press Enter. When the page is opened as a
@@ -143,7 +146,8 @@ Open the page, click **Home**, type a question in the box and press Enter. The f
 **Give this artifact access?**: choose **Allow use of Claude**. The answer streams in with links to the pages it used,
 and **Show in the galaxy** flies to them.
 
-Questions go to Claude's quick tier, its smallest and fastest model, so answers start almost at once and use as little
+The greeting's briefing, Ask and Chat all go to Claude's quick tier (Chat's **think** box switches to the default tier).
+The briefing is written once per part of the day and replayed on reload. Questions go to Claude's quick tier, its smallest and fastest model, so answers start almost at once and use as little
 of your Claude usage as possible. Only the five best-matching pages and up to thirty matching lines are sent with each question.
 
 ### 3. Install the Mac app

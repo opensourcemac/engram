@@ -9,7 +9,7 @@
 <style>
 @font-face{font-family:"Geist";font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,__GEIST__) format("woff2")}
 @font-face{font-family:"Geist Mono";font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,__GEIST_MONO__) format("woff2")}
-:root{--font:Geist,Inter,-apple-system,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace;--bg:#050506;--panel:#0f1011;--panel2:#161718;--line:#1d1e21;--line2:#2a2b2f;--ink:#f7f8f8;--soft:#d0d6e0;--dim:#8a8f98;--faint:#62666d;--amber:#f5a524;--orange:#f0833a;--green:#34d399;--blue:#3b82f6;--purple:#8b5cf6;--ease:cubic-bezier(.32,.72,0,1)}
+:root{--font:Geist,Inter,-apple-system,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace;--bg:#000;--panel:#0f1011;--panel2:#161718;--line:#1d1e21;--line2:#2a2b2f;--ink:#f7f8f8;--soft:#d0d6e0;--dim:#8a8f98;--faint:#62666d;--amber:#f5a524;--orange:#f0833a;--green:#34d399;--blue:#3b82f6;--purple:#8b5cf6;--ease:cubic-bezier(.32,.72,0,1)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.5 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit}
@@ -634,7 +634,7 @@ dust.sort((a, b) => a.bin - b.bin);
 const swirl = Array.from({length:1100}, () => { const r = 40 + Math.pow(R0(), 1.5)*120; return {r, th:R0()*6.28, y:gauss(R0)*2.5, s:.4+R0()*.7, ph:R0()*7, w:.22*Math.pow(60/r, 1.3)}; });
 const comets = Array.from({length:14}, () => ({R:.42 + R0()*.5, k:.86 + R0()*.14, tilt:(R0()-.5)*.5, p:R0()*6.28, sp:(.06 + R0()*.1)*(R0() < .5 ? -1 : 1), len:.35 + R0()*.75, a:.35 + R0()*.5}));
 // background stars in three depths: the nearer ones are fewer, brighter and drift more as the camera turns
-const STAR_TINT = ["255,255,255","205,218,255","255,228,200","225,205,255"];
+const STAR_TINT = ["255,255,255","255,255,255","240,242,248","248,246,240"];
 const bgStars = Array.from({length:1100}, () => { const l = R0(), L = l < .64 ? 0 : l < .94 ? 1 : 2;
   return {x:R0(), y:R0(), L, s:[.55,.95,1.5][L]*(.6 + R0()*.7), a:[.2,.34,.6][L]*(.35 + R0()*.65), ph:R0()*7, tw:.6 + R0()*1.8, c:`rgb(${STAR_TINT[Math.floor(R0()*4)]})`}; });
 let shoot = null, nextShoot = 5000;
@@ -649,20 +649,20 @@ function resize(){
   dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W*dpr; cv.height = H*dpr;
   F = Math.min(W, H*1.4)*1.0; neb = nebula(); vig = vignette();
 }
-// the far sky: a soft band of coloured gas crossing the view, cut by dark dust lanes and dusted with faint stars
+// the far sky: a soft white band of starlight crossing the black, cut by dark dust lanes and dusted with faint stars
 function nebula(){
   const c = document.createElement("canvas"), w = c.width = Math.ceil(W*.6), h = c.height = Math.ceil(H*.6), x = c.getContext("2d"), r = rng(3), sc = Math.max(w, h)/700;
-  const PAL = ["110,80,220","70,110,230","40,160,180","200,90,160","235,150,90"];
+  const PAL = ["255,255,255","236,238,244","220,222,230","245,243,238","200,202,210"];
   const band = f => h*(.8 - .58*f) + h*.05*Math.sin(f*7.3);
   const blob = (bx, by, rad, col, a) => { const gr = x.createRadialGradient(bx,by,0,bx,by,rad); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`);
     x.fillStyle = gr; x.beginPath(); x.arc(bx,by,rad,0,7); x.fill(); };
   x.globalCompositeOperation = "lighter";
-  for(let i = 0; i < 70; i++) blob(w*r(), h*r(), (40 + r()*170)*sc, "170,165,175", .003 + r()*.008);
+  for(let i = 0; i < 70; i++) blob(w*r(), h*r(), (40 + r()*170)*sc, "255,255,255", .003 + r()*.008);
   for(let i = 0; i < 260; i++){
     const f = r(), bx = w*(-.1 + 1.2*f), by = band(f) + gauss(r)*h*.085*(1 + .5*Math.sin(f*9));
     blob(bx, by, (25 + r()*130)*sc, PAL[Math.min(PAL.length-1, Math.floor(clamp(f*.75 + r()*.4, 0, .999)*PAL.length))], .006 + r()*.017);
   }
-  for(let i = 0; i < 26; i++){ const f = r(); blob(w*(-.1 + 1.2*f), band(f) + gauss(r)*h*.03, (8 + r()*26)*sc, "255,235,220", .02 + r()*.04); }
+  for(let i = 0; i < 26; i++){ const f = r(); blob(w*(-.1 + 1.2*f), band(f) + gauss(r)*h*.03, (8 + r()*26)*sc, "255,255,255", .02 + r()*.04); }
   x.globalCompositeOperation = "destination-out";
   for(let i = 0; i < 90; i++){ const f = r(); blob(w*(-.1 + 1.2*f), band(f) + h*.012 + gauss(r)*h*.022, (10 + r()*46)*sc, "0,0,0", .12 + r()*.25); }
   x.globalCompositeOperation = "lighter"; x.fillStyle = "#fff";
@@ -743,6 +743,34 @@ function drawDisk(x, rh, k, t){
     x.save(); x.scale(1, k); ann(x, rh*a, rh*b); x.clip("evenodd"); x.rotate(t*w);
     x.drawImage(diskTex, -D, -D, 2*D, 2*D); x.restore();
   }
+}
+// Gravitational lensing: the stars and sky behind the hole are bent around it. Light passing at distance θ from the
+// centre comes from β = θ − θE²/θ, so the sky is pulled outwards into a bright ring at the Einstein radius θE and
+// flipped inside it. Drawn as thin rings, each a scaled copy of what is already on the canvas there.
+let warpC = null;
+function warp(cx, cy, rh, amt){
+  const R = rh*11, TE = rh*2.1, N = 46;
+  if(R < 8 || amt <= .02) return;
+  const px = Math.ceil(2*R*dpr);
+  warpC ??= document.createElement("canvas");
+  if(warpC.width !== px){ warpC.width = warpC.height = px; }
+  const X = warpC.getContext("2d");
+  X.setTransform(1,0,0,1,0,0); X.clearRect(0, 0, px, px);
+  X.drawImage(cv, (cx - R)*dpr, (cy - R)*dpr, px, px, 0, 0, px, px);      // a snapshot of the sky behind the hole
+  g.save(); g.fillStyle = "#000"; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.restore();
+  for(let i = 0; i < N; i++){
+    const a = rh*.95 + (R - rh*.95)*Math.pow(i/N, 1.6), b = rh*.95 + (R - rh*.95)*Math.pow((i + 1)/N, 1.6), th = (a + b)/2;
+    const w = Math.pow(1 - Math.pow(th/R, 2), 2)*amt;                     // fades to no bending at the edge
+    let f = 1 - (TE*TE)/(th*th)*w;
+    if(Math.abs(f) < .06) f = f < 0 ? -.06 : .06;                         // the ring itself: very strong magnification
+    g.save(); g.beginPath(); g.arc(cx, cy, b + .6, 0, 2*Math.PI); g.moveTo(cx + a, cy); g.arc(cx, cy, a, 2*Math.PI, 0, true); g.clip("evenodd");
+    g.translate(cx, cy); g.scale(1/f, 1/f); g.drawImage(warpC, -R, -R, 2*R, 2*R); g.restore();
+  }
+  // a faint glow where the sky's light piles up into the Einstein ring
+  const ring = g.createRadialGradient(cx, cy, TE*.85, cx, cy, TE*1.5);
+  ring.addColorStop(0, "rgba(255,255,255,0)"); ring.addColorStop(.35, `rgba(255,255,255,${.05*amt})`); ring.addColorStop(1, "rgba(255,255,255,0)");
+  g.globalCompositeOperation = "lighter"; g.fillStyle = ring; g.beginPath(); g.arc(cx, cy, TE*1.5, 0, 7); g.fill();
+  g.globalCompositeOperation = "source-over";
 }
 function blackHole(cx, cy, s, t){
   diskTex ??= makeDiskTexture();
@@ -899,9 +927,9 @@ function frame(now){
   morphWas = M;
 
   g.setTransform(dpr,0,0,dpr,0,0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
-  g.fillStyle = "#050506"; g.fillRect(0,0,W,H);
+  g.fillStyle = "#000"; g.fillRect(0,0,W,H);
   // far sky
-  g.globalAlpha = .85 + .1*Math.sin(t*.0002);
+  g.globalAlpha = .55 + .07*Math.sin(t*.0002);
   g.drawImage(neb, -W*.12 - Math.sin(cur.yaw)*W*.05, -H*.12 + (cur.pitch - .14)*H*.1, W*1.24, H*1.24);
   g.globalCompositeOperation = "lighter";
   const PAR = [18, 42, 90];
@@ -917,15 +945,15 @@ function frame(now){
     if(u >= 1 || u < 0){ shoot = null; nextShoot = t + 6000 + Math.random()*10000; }
     else { const hx = shoot.x + shoot.dx*shoot.v*(t - shoot.t0), hy = shoot.y + shoot.dy*shoot.v*(t - shoot.t0), fa = Math.sin(u*Math.PI);
       const gr = g.createLinearGradient(hx, hy, hx - shoot.dx*shoot.len, hy - shoot.dy*shoot.len);
-      gr.addColorStop(0, "rgba(255,255,255,.9)"); gr.addColorStop(1, "rgba(180,200,255,0)");
+      gr.addColorStop(0, "rgba(255,255,255,.9)"); gr.addColorStop(1, "rgba(255,255,255,0)");
       g.globalAlpha = fa; g.strokeStyle = gr; g.lineWidth = 1.2; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - shoot.dx*shoot.len, hy - shoot.dy*shoot.len); g.stroke(); } }
   // in the brain view a faint glow sits behind the brain and down the spine
   if(M > 0){ const c0 = proj(0, .1*BR, -.05*BR, {}), c1 = proj(0, -1.05*BR, -.38*BR, {});
     if(c0.v){ const R = BR*1.5*c0.sc, gr = g.createRadialGradient(c0.sx, c0.sy, 0, c0.sx, c0.sy, R);
-      gr.addColorStop(0, `rgba(120,100,255,${.13*M})`); gr.addColorStop(.5, `rgba(60,140,255,${.05*M})`); gr.addColorStop(1, "rgba(60,140,255,0)");
+      gr.addColorStop(0, `rgba(255,255,255,${.06*M})`); gr.addColorStop(.5, `rgba(255,255,255,${.02*M})`); gr.addColorStop(1, "rgba(255,255,255,0)");
       g.globalAlpha = 1; g.fillStyle = gr; g.beginPath(); g.arc(c0.sx, c0.sy, R, 0, 7); g.fill(); }
     if(c1.v){ const R = BR*.8*c1.sc, gr = g.createRadialGradient(c1.sx, c1.sy, 0, c1.sx, c1.sy, R);
-      gr.addColorStop(0, `rgba(80,200,255,${.07*M})`); gr.addColorStop(1, "rgba(80,200,255,0)");
+      gr.addColorStop(0, `rgba(255,255,255,${.035*M})`); gr.addColorStop(1, "rgba(255,255,255,0)");
       g.fillStyle = gr; g.beginPath(); g.arc(c1.sx, c1.sy, R, 0, 7); g.fill(); } }
   g.globalCompositeOperation = "source-over";
 
@@ -999,12 +1027,12 @@ function frame(now){
   };
   g.globalCompositeOperation = "lighter"; dots(true);
   let bhInfo = null;
-  if(bh.v && M < .98) bhInfo = blackHole(bh.sx, bh.sy, bh.sc*Math.pow(1 - M, 1.6), t);
+  if(bh.v && M < .98){ g.globalCompositeOperation = "source-over"; warp(bh.sx, bh.sy, 34*bh.sc*Math.pow(1 - M, 1.6), 1 - M); bhInfo = blackHole(bh.sx, bh.sy, bh.sc*Math.pow(1 - M, 1.6), t); }
   g.globalCompositeOperation = "lighter"; dots(false);
   if(M > .05) neural(t, Math.pow(M, 3)*(IP < 1 ? IP*IP : 1), BRE, SIG);
   g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
   g.drawImage(vig, 0, 0, W, H);
-  if(IP < .45){ g.globalAlpha = 1 - ease3(IP/.45); g.fillStyle = "#050506"; g.fillRect(0,0,W,H); g.globalAlpha = 1; }
+  if(IP < .45){ g.globalAlpha = 1 - ease3(IP/.45); g.fillStyle = "#000"; g.fillRect(0,0,W,H); g.globalAlpha = 1; }
 
   // labels in space
   if(bhInfo){ $("bhPill").style.transform = `translate(${bh.sx}px,${bhInfo.bottom}px) translate(-50%,0)`; $("bhPill").style.opacity = 1 - M; $("bhPill").style.pointerEvents = M > .5 ? "none" : ""; } else $("bhPill").style.opacity = 0;

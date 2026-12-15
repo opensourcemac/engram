@@ -6,6 +6,8 @@
 
 <p align="center"><sub><i>engram</i>: the trace a memory leaves in the brain.</sub></p>
 
+<p align="center"><img src="assets/demo.gif" width="800" alt="Engram showing an example brain: a slowly turning galaxy of notes around a black hole, the time-travel slider replaying how the notes grew, a flight into one page, and the Home dashboard"></p>
+
 ---
 
 Engram turns a folder of Markdown notes (an Obsidian vault works as is) into a single `brain.html`:

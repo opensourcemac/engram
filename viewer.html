@@ -454,55 +454,121 @@ function proj(x,y,z,o){
 const tmp = {};
 
 // ---------- black hole ----------
-const rings = Array.from({length:42}, (_,i) => ({f:i/41, a:.35 + R0()*.65}));
-const streaks = Array.from({length:90}, () => ({f:Math.pow(R0(), 1.3), a0:R0()*6.28, len:.25 + R0()*.9, a:.2 + R0()*.5}));
-function blackHole(cx, cy, s, t){
-  const rh = 36*s, inner = rh*1.35, outer = rh*4.8, k = clamp(Math.abs(Math.sin(cur.pitch)), .07, 1);
-  const warm = g.createLinearGradient(cx-outer, 0, cx+outer, 0);
-  warm.addColorStop(0, "rgba(255,244,226,1)"); warm.addColorStop(.45, "rgba(255,218,170,.9)"); warm.addColorStop(1, "rgba(255,168,96,.5)");
-  g.globalCompositeOperation = "lighter";
-  const glow = g.createRadialGradient(cx,cy,rh*.8,cx,cy,outer*1.25);
-  glow.addColorStop(0, "rgba(255,200,140,.16)"); glow.addColorStop(.4, "rgba(255,170,100,.05)"); glow.addColorStop(1, "rgba(255,160,90,0)");
-  g.fillStyle = glow; g.beginPath(); g.arc(cx,cy,outer*1.25,0,7); g.fill();
-  const disk = (top) => {
-    g.save(); g.beginPath(); top ? g.rect(0,0,W,cy) : g.rect(0,cy,W,H); g.clip();
-    g.strokeStyle = warm;
-    for(const r of rings){
-      const rad = inner + (outer-inner)*Math.pow(r.f, 1.25);
-      g.globalAlpha = r.a*Math.pow(1-r.f, 1.7)*.55; g.lineWidth = Math.max(.6, (outer-inner)/42*1.2);
-      g.beginPath(); g.ellipse(cx, cy, rad, rad*k, 0, 0, 7); g.stroke();
+// Drawn like the renders of a real one: a black shadow, a thin photon ring, a hot accretion disk whose inner
+// part turns faster than its outer part, the far side of the disk bent up over the top (and a thin copy under
+// the bottom) by gravity, and Doppler beaming that makes the side coming towards you brighter and whiter.
+const IN = 1.32, OUT = 5.2;   // disk edges, in horizon radii
+let diskTex = null, layer = null, lensL = null;
+function makeDiskTexture(){
+  const S = 1024, c = document.createElement("canvas"); c.width = c.height = S;
+  const x = c.getContext("2d"), r = rng(11), R = S/2, r0 = R*IN/OUT, N = 260;
+  x.translate(R, R); x.globalCompositeOperation = "lighter";
+  for(let i = 0; i < N; i++){
+    const f = i/(N-1), rad = r0 + (R - r0)*Math.pow(f, 1.15);
+    const heat = Math.pow(1 - f, 1.7);                                  // hotter, brighter near the hole
+    const col = [255, Math.round(150 + 100*heat), Math.round(70 + 170*Math.pow(heat, 1.4))];
+    const waves = [1, 2, 3].map(() => [2 + Math.floor(r()*9), r()*6.28, .3 + r()*.7]);
+    const SEG = 240, lw = (R - r0)/N*2.2;
+    for(let k = 0; k < SEG; k++){
+      const a = k/SEG*6.283;
+      let n = 0; for(const [fr, ph, w] of waves) n += w*Math.sin(fr*a + ph);
+      const b = clamp(.5 + .3*n + (r() - .5)*.06, 0, 1);                // filaments and clumps
+      x.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${(.08 + .55*heat)*b*(f > .97 ? (1-f)/.03 : 1)})`;
+      x.lineWidth = lw; x.beginPath(); x.arc(0, 0, rad, a - .004, a + 6.283/SEG + .008); x.stroke();
     }
-    for(const st of streaks){
-      const rad = inner + (outer-inner)*st.f, a = st.a0 + t*.00035*Math.pow(1.2-st.f, 1.5)*2.2;
-      g.globalAlpha = st.a*Math.pow(1-st.f, 1.2)*.7; g.lineWidth = .8;
-      g.beginPath(); g.ellipse(cx, cy, rad, rad*k, 0, a, a + st.len); g.stroke();
-    }
-    g.globalAlpha = .95; g.lineWidth = Math.max(1.2, rh*.08);
-    g.beginPath(); g.ellipse(cx, cy, inner, inner*k, 0, 0, 7); g.stroke();
-    g.restore(); g.globalAlpha = 1;
-  };
-  disk(true);
-  // event horizon
-  g.globalCompositeOperation = "source-over"; g.fillStyle = "#000";
-  g.beginPath(); g.arc(cx, cy, rh, 0, 7); g.fill();
-  // light bent over and under the hole
-  g.globalCompositeOperation = "lighter";
-  const lens = g.createLinearGradient(cx-rh*1.6, 0, cx+rh*1.6, 0);
-  lens.addColorStop(0, "rgba(255,240,215,1)"); lens.addColorStop(1, "rgba(255,180,110,.55)");
-  g.strokeStyle = lens;
-  for(let i = 0; i < 18; i++){
-    const f = i/17, w = Math.max(.7, rh*.055);
-    // the far side of the disk, bent over the top of the hole and (fainter) under it
-    g.globalAlpha = Math.pow(1-f, 1.5)*.85; g.lineWidth = w;
-    g.beginPath(); g.ellipse(cx, cy, rh*(1.06 + f*.6), rh*(1.04 + f*.55), 0, Math.PI, 2*Math.PI); g.stroke();
-    g.globalAlpha = Math.pow(1-f, 2.2)*.45;
-    g.beginPath(); g.ellipse(cx, cy, rh*(1.06 + f*.35), rh*(1.04 + f*.3), 0, 0, Math.PI); g.stroke();
   }
-  g.globalAlpha = 1; g.strokeStyle = "rgba(255,248,236,.95)"; g.lineWidth = Math.max(1, rh*.06);
-  g.beginPath(); g.arc(cx, cy, rh*1.03, 0, 7); g.stroke();
-  disk(false);
+  // melt the arc seams into soft filaments
+  const o = document.createElement("canvas"); o.width = o.height = S; const ox = o.getContext("2d");
+  ox.filter = "blur(2.2px)"; ox.drawImage(c, 0, 0); ox.filter = "none"; ox.globalCompositeOperation = "lighter"; ox.globalAlpha = .35; ox.drawImage(c, 0, 0);
+  return o;
+}
+const ann = (x, a, b) => { x.beginPath(); x.arc(0, 0, b, 0, 6.2832); x.arc(0, 0, a, 0, 6.2832, true); };
+// the disk in three bands, each turning at its own speed, squashed by the viewing angle
+function drawDisk(x, rh, k, t){
+  const D = rh*OUT, bands = [[IN, 2.2, .00026], [2.2, 3.4, .00013], [3.4, OUT, .00006]];
+  for(const [a, b, w] of bands){
+    x.save(); x.scale(1, k); ann(x, rh*a, rh*b); x.clip("evenodd"); x.rotate(t*w);
+    x.drawImage(diskTex, -D, -D, 2*D, 2*D); x.restore();
+  }
+}
+function blackHole(cx, cy, s, t){
+  diskTex ??= makeDiskTexture();
+  const rh = 34*s, outer = rh*OUT, k = clamp(Math.abs(Math.sin(cur.pitch)), .06, 1);
+  // soft glow around everything
+  g.globalCompositeOperation = "lighter";
+  const glow = g.createRadialGradient(cx, cy, rh*.9, cx, cy, outer*1.35);
+  glow.addColorStop(0, "rgba(255,205,150,.2)"); glow.addColorStop(.35, "rgba(255,170,100,.06)"); glow.addColorStop(1, "rgba(255,150,80,0)");
+  g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, outer*1.35, 0, 7); g.fill();
+
+  // render the disk once into a layer, then tint it for Doppler beaming (left side approaches)
+  const q = Math.min(dpr, 1600/(2*outer)), px = Math.max(1, Math.ceil(2*outer*q));
+  layer ??= document.createElement("canvas");
+  if(layer.width !== px){ layer.width = layer.height = px; }
+  const L = layer.getContext("2d");
+  L.setTransform(1,0,0,1,0,0); L.globalCompositeOperation = "source-over"; L.clearRect(0, 0, px, px);
+  L.setTransform(q, 0, 0, q, outer*q, outer*q); L.globalCompositeOperation = "lighter";
+  drawDisk(L, rh, k, t);
+  L.globalCompositeOperation = "destination-out";
+  const dim = L.createLinearGradient(-outer, 0, outer, 0);
+  dim.addColorStop(0, "rgba(0,0,0,0)"); dim.addColorStop(.5, "rgba(0,0,0,.18)"); dim.addColorStop(1, "rgba(0,0,0,.62)");
+  L.fillStyle = dim; L.fillRect(-outer, -outer, 2*outer, 2*outer);
+  L.globalCompositeOperation = "source-atop";
+  const tint = L.createLinearGradient(-outer, 0, outer, 0);
+  tint.addColorStop(0, "rgba(235,240,255,.22)"); tint.addColorStop(.55, "rgba(255,200,140,0)"); tint.addColorStop(1, "rgba(255,90,30,.25)");
+  L.fillStyle = tint; L.fillRect(-outer, -outer, 2*outer, 2*outer);
+  const half = top => { g.save(); g.beginPath(); top ? g.rect(0, 0, W, cy) : g.rect(0, cy, W, H); g.clip(); g.drawImage(layer, cx - outer, cy - outer, 2*outer, 2*outer); g.restore(); };
+
+  // 1. the far half of the disk, behind the hole
+  g.globalCompositeOperation = "lighter"; half(true);
+
+  // 2. the shadow: black, with a soft rim that swallows the disk behind it
   g.globalCompositeOperation = "source-over";
-  return {rh, bottom: cy + Math.max(rh*1.75, outer*k) + 10};
+  const sh = g.createRadialGradient(cx, cy, rh*.98, cx, cy, rh*1.22);
+  sh.addColorStop(0, "rgba(0,0,0,1)"); sh.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = sh; g.beginPath(); g.arc(cx, cy, rh*1.22, 0, 7); g.fill();
+  g.fillStyle = "#000"; g.beginPath(); g.arc(cx, cy, rh, 0, 7); g.fill();
+
+  // 3. gravitational lensing: the far side of the disk seen bent over the top, and a thin image under the bottom
+  g.globalCompositeOperation = "lighter";
+  const lr = rh*2, lq = Math.min(dpr, 900/(2*lr)), lp = Math.max(1, Math.ceil(2*lr*lq));
+  lensL ??= document.createElement("canvas"); if(lensL.width !== lp){ lensL.width = lensL.height = lp; }
+  const X = lensL.getContext("2d");
+  const lensed = (a, b, top, alpha) => {
+    X.setTransform(1,0,0,1,0,0); X.globalCompositeOperation = "source-over"; X.clearRect(0, 0, lp, lp);
+    X.setTransform(lq, 0, 0, lq, lr*lq, lr*lq);
+    X.save(); X.rotate(-t*.00026); const D = rh*(b + 1.2); X.drawImage(diskTex, -D, -D, 2*D, 2*D); X.restore();
+    X.globalCompositeOperation = "destination-in";            // keep a soft-edged band, only on one side
+    const m = X.createRadialGradient(0, 0, rh*a, 0, 0, rh*b);
+    m.addColorStop(0, "rgba(0,0,0,0)"); m.addColorStop(.06, "rgba(0,0,0,1)"); m.addColorStop(.45, "rgba(0,0,0,.75)"); m.addColorStop(1, "rgba(0,0,0,0)");
+    X.fillStyle = m; X.fillRect(-lr, -lr, 2*lr, 2*lr);
+    const v = X.createLinearGradient(0, -rh*.25*(top ? 1 : -1), 0, rh*.35*(top ? 1 : -1));
+    v.addColorStop(0, "rgba(0,0,0,1)"); v.addColorStop(1, "rgba(0,0,0,0)");
+    X.fillStyle = v; X.fillRect(-lr, -lr, 2*lr, 2*lr);
+    g.globalAlpha = alpha; g.drawImage(lensL, cx - lr, cy - lr, 2*lr, 2*lr); g.globalAlpha = 1;
+  };
+  lensed(1.02, 1.9, true, 1);
+  lensed(1.02, 1.32, false, .55);
+  // a hot band where the lensed light is densest
+  const arc = g.createLinearGradient(cx - rh*1.5, 0, cx + rh*1.5, 0);
+  arc.addColorStop(0, "rgba(255,246,230,.9)"); arc.addColorStop(1, "rgba(255,170,100,.45)");
+  g.strokeStyle = arc;
+  for(let i = 0; i < 10; i++){ const f = i/9; g.globalAlpha = Math.pow(1-f, 1.8)*.5; g.lineWidth = rh*.05;
+    g.beginPath(); g.ellipse(cx, cy, rh*(1.07 + f*.35), rh*(1.06 + f*.32), 0, Math.PI, 2*Math.PI); g.stroke(); }
+
+  // 4. the photon ring: light that has circled the hole, a thin bright line with a fainter second one
+  const flick = .93 + .07*Math.sin(t*.003);
+  g.globalAlpha = flick; g.strokeStyle = "rgba(255,250,240,1)"; g.lineWidth = Math.max(1, rh*.045);
+  g.beginPath(); g.arc(cx, cy, rh*1.02, 0, 7); g.stroke();
+  g.globalAlpha = .35*flick; g.lineWidth = Math.max(.6, rh*.025);
+  g.beginPath(); g.arc(cx, cy, rh*1.075, 0, 7); g.stroke();
+  const ring = g.createRadialGradient(cx, cy, rh*.95, cx, cy, rh*1.25);
+  ring.addColorStop(0, "rgba(255,235,210,0)"); ring.addColorStop(.3, "rgba(255,235,210,.35)"); ring.addColorStop(1, "rgba(255,235,210,0)");
+  g.globalAlpha = 1; g.fillStyle = ring; g.beginPath(); g.arc(cx, cy, rh*1.25, 0, 7); g.fill();
+
+  // 5. the near half of the disk, in front of the hole
+  half(false);
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  return {rh, bottom: cy + Math.max(rh*1.9, outer*k) + 10};
 }
 
 // ---------- frame ----------

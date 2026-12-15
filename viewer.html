@@ -17,8 +17,19 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crossh
 canvas.grab{cursor:grabbing}canvas.point{cursor:pointer}
 ::selection{background:rgba(255,255,255,.2)}
 *{scrollbar-width:thin;scrollbar-color:#2a2b2f transparent}
-.fade{opacity:0;animation:in 1.4s .6s var(--ease) forwards}
-@keyframes in{to{opacity:1}}
+.fade{opacity:0;translate:0 8px;transition:opacity 1.1s var(--ease) var(--d,0s),translate 1.3s var(--ease) var(--d,0s)}
+body.ready .fade{opacity:1;translate:none}
+body:not(.ready) #labels{opacity:0}
+#labels{transition:opacity 1.4s var(--ease) .3s}
+
+/* opening intro: the mark blurs in while the galaxy gathers, then dissolves into it */
+#intro{position:fixed;inset:0;z-index:9;display:flex;align-items:flex-end;justify-content:center;padding-bottom:max(64px,19vh);pointer-events:none}
+#intro .mark{display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;filter:blur(10px);translate:0 8px;transition:opacity 1.1s var(--ease),filter 1.3s var(--ease),translate 1.4s var(--ease)}
+#intro.show .mark{opacity:1;filter:blur(0);translate:none}
+#intro.out .mark{opacity:0;filter:blur(12px);translate:0 -6px;transition-duration:.9s}
+#intro img{width:42px;height:42px;opacity:.95}
+#intro h2{margin:0;font-size:30px;font-weight:510;letter-spacing:-.022em;color:var(--ink)}
+#intro small{font:500 10px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--faint)}
 
 /* top-left HUD */
 #hud{position:fixed;top:18px;left:22px;z-index:3;max-width:300px;pointer-events:none}
@@ -251,13 +262,14 @@ body.focus .brandline{display:none}
   #controls{bottom:auto;top:52px}
   #timebar{bottom:14px}
 }
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.fade{opacity:1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.fade{opacity:1;translate:none}#intro{display:none}}
 </style>
 </head>
 <body>
 <canvas id="c" role="img" aria-label="Galaxy map of linked notes"></canvas>
 <div id="labels"><button class="pill" id="bhPill">Home</button></div>
 
+<div id="intro" aria-hidden="true"><div class="mark"><img src="__ICON_URI__" alt=""><h2>__TITLE__</h2><small id="introSub">Second brain</small></div></div>
 <header id="hud" class="fade">
   <div class="brandline"><img class="logo" src="__ICON_URI__" alt=""><div><div class="title">__TITLE__</div><div class="sub"><span id="who"></span><span id="fps">60</span> fps</div></div></div>
   <button class="pill" id="back">← Back</button>
@@ -271,10 +283,10 @@ body.focus .brandline{display:none}
     <div id="bhint"></div>
   </section>
 </header>
-<button class="pill fade" id="homeBtn">Home</button>
-<div id="topR"><button class="pill fade" id="inboxBtn" aria-label="Inbox">Inbox<b id="inboxN"></b></button><button class="pill fade" id="viewBtn" aria-label="Switch to the brain view">Brain</button><button class="pill fade" id="chatBtn">Chat</button><button class="pill fade" id="pagesBtn">Pages</button></div>
+<button class="pill fade" id="homeBtn" style="--d:.12s">Home</button>
+<div id="topR"><button class="pill fade" id="inboxBtn" style="--d:.16s" aria-label="Inbox">Inbox<b id="inboxN"></b></button><button class="pill fade" id="viewBtn" style="--d:.22s" aria-label="Switch to the brain view">Brain</button><button class="pill fade" id="chatBtn" style="--d:.28s">Chat</button><button class="pill fade" id="pagesBtn" style="--d:.34s">Pages</button></div>
 
-<nav id="controls" class="fade" aria-label="View controls">
+<nav id="controls" class="fade" style="--d:.3s" aria-label="View controls">
   <button id="zOut" aria-label="Zoom out"><svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button>
   <button id="zIn" aria-label="Zoom in"><svg viewBox="0 0 16 16"><path d="M3 8h10M8 3v10"/></svg></button>
   <button id="reset" aria-label="Reset view"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3"/></svg></button>
@@ -587,7 +599,26 @@ function nebula(){
 }
 addEventListener("resize", resize); resize();
 let cyw, syw, cpi, spi;
+// ---------- opening intro ----------
+// About 3.4 s: stars spiral in from far out and settle, the camera sweeps down from above, the mark dissolves,
+// then the UI rises in. Any click, key or scroll hurries it to the end. Reduced motion skips it.
+const INTRO_MS = 3400, ease3 = k => k*k*(3 - 2*k), easeIO = k => k < .5 ? 4*k*k*k : 1 - Math.pow(-2*k + 2, 3)/2;
+let IP = RM ? 1 : 0, introSpeed = 1;
+function introStage(){
+  const el = $("intro");
+  if(IP >= .5) el.classList.add("out"); else if(IP > .03) el.classList.add("show");
+  if(IP >= .66 && !document.body.classList.contains("ready")) document.body.classList.add("ready");
+  if(IP >= 1){ el.remove(); setTimeout(() => document.querySelectorAll(".fade").forEach(e => e.classList.remove("fade")), 2000); }
+}
+function skipIntro(){ if(IP < 1 && introSpeed === 1){ introSpeed = Math.max(1, (1 - IP)*INTRO_MS/520); $("intro").classList.add("out"); document.body.classList.add("ready"); } }
+if(RM) document.body.classList.add("ready");
+else for(const ev of ["pointerdown","keydown","wheel"]) addEventListener(ev, skipIntro, {capture:true, passive:true});
+$("introSub").textContent = CFG.name ? `${CFG.name}'s second brain` : "Second brain";
+// how far a star has arrived, 0 to 1; each leaves at its own moment so they gather in a wave
+const ik = o => IP >= 1 ? 1 : ease3(clamp((IP - (o.ph === undefined ? 3.5 : o.ph)/7*.3)/.62, 0, 1));
 function proj(x,y,z,o){
+  if(IP < 1){ const k = ik(o), sp = 1 + 1.7*(1 - k), a = (1 - k)*1.5, c = Math.cos(a), s = Math.sin(a), x0 = x*sp, z0 = z*sp;
+    x = x0*c - z0*s; z = x0*s + z0*c; y *= 1 + .8*(1 - k); o.ik = k; }
   const dx = x-cur.tx, dy = y-cur.ty, dz = z-cur.tz;
   const x1 = dx*cyw - dz*syw, z1 = dx*syw + dz*cyw;
   const y2 = dy*cpi + z1*spi, z2 = -dy*spi + z1*cpi, d = z2 + cur.dist;
@@ -723,14 +754,17 @@ for(const f of groups){
   b.onclick = () => flyGroup(f); $("labels").appendChild(b); gl[f] = b;
 }
 function frame(now){
-  const dt = Math.min(50, now - last); last = now;
+  const raw = Math.max(0, now - last), dt = Math.min(50, raw); last = now;
   if(!paused) clock += dt;
+  if(IP < 1){ IP = Math.min(1, IP + Math.min(raw, 250)/INTRO_MS*introSpeed); introStage(); }   // clock time, so a slow first frame can't stretch it
   const t = clock, L = 1 - Math.pow(.9, dt/16.7);
   if(!paused && !drag) view.yaw += dt*.00004;
   if(playing){ const nt = (TL ?? T0) + (T1 - T0)*dt/14000; if(nt >= T1){ playing = false; playIcon(); setTL(null); } else setTL(nt, true); }
-  const FADE = Math.max(DAYMS*1.5, (T1 - T0)*.025), since = now - bootAt;
+  const FADE = Math.max(DAYMS*1.5, (T1 - T0)*.025), since = now - bootAt - (RM ? 0 : INTRO_MS);
   const vis = p => TL === null ? 1 : clamp((TL - p.born)/FADE, 0, 1);
   for(const k of ["yaw","pitch","dist","tx","ty","tz"]) cur[k] += (view[k]-cur[k])*L;
+  if(IP < 1){ const e = easeIO(IP), r = 1 - e;   // sweep down from above and round to the home view
+    Object.assign(cur, {yaw:view.yaw - 1.25*r, pitch:view.pitch + (1.1 - view.pitch)*r, dist:view.dist + 1100*r, tx:view.tx, ty:view.ty, tz:view.tz}); }
   cyw = Math.cos(cur.yaw); syw = Math.sin(cur.yaw); cpi = Math.cos(cur.pitch); spi = Math.sin(cur.pitch);
   const unit = F/cur.dist;
   // galaxy (0) to brain (1): each star leaves at its own moment, so the shape pours from one into the other
@@ -775,40 +809,41 @@ function frame(now){
   for(const p of pageStars){ proj(p.x, p.y, p.z, p); p.al = vis(p); if(!p.al) p.v = 0; }
   const lit = hover ? (hover.page || hover.n) : selected, isLit = n => n === lit || askLit.has(n);
   // a star is being born while it fades in during time travel, or pulses for a few seconds after load if its page is new or changed
-  const born = p => p.al < 1 ? 1 - p.al : fresh.has(p.page || p.n) && since < 7000 ? .5 + .5*Math.sin(since*.006) : 0;
+  const born = p => p.al < 1 ? 1 - p.al : fresh.has(p.page || p.n) && since > 0 && since < 7000 ? .5 + .5*Math.sin(since*.006) : 0;
 
   // constellation and page links
   g.strokeStyle = "#fff";
   for(const [a,b] of cons){ if(!a.v || !b.v) continue;
-    const on = isLit(a.page || a.n); g.globalAlpha = (on ? .55 : .1)*Math.min(a.al, b.al); g.lineWidth = on ? .9 : .5;
+    const on = isLit(a.page || a.n); g.globalAlpha = (on ? .55 : .1)*Math.min(a.al, b.al)*(IP < 1 ? Math.pow(IP, 3) : 1); g.lineWidth = on ? .9 : .5;
     g.beginPath(); g.moveTo(a.sx,a.sy); g.lineTo(b.sx,b.sy); g.stroke(); }
-  g.globalAlpha = .07*(1 - M); g.lineWidth = .5; g.beginPath();
+  const LA = IP < 1 ? Math.pow(IP, 3) : 1;
+  g.globalAlpha = .07*(1 - M)*LA; g.lineWidth = .5; g.beginPath();
   for(const [a,b] of dustLines){ if(a.v && b.v){ g.moveTo(a.sx,a.sy); g.lineTo(b.sx,b.sy); } }
   g.stroke();
   for(const [a,b] of links){ if(!a.v || !b.v || a.n === "Home" || b.n === "Home") continue;
-    const on = isLit(a.n) || isLit(b.n); g.globalAlpha = (on ? .4 : .035)*Math.min(a.al, b.al); g.lineWidth = on ? .8 : .5;
+    const on = isLit(a.n) || isLit(b.n); g.globalAlpha = (on ? .4 : .035)*Math.min(a.al, b.al)*LA; g.lineWidth = on ? .8 : .5;
     g.beginPath(); g.moveTo(a.sx,a.sy); g.lineTo(b.sx,b.sy); g.stroke(); }
 
   const dots = (far) => {
     g.fillStyle = "#fff";
     if(M < 1) for(const p of dust){ if(!p.v || (p.d >= dB) !== far || p.k >= 1) continue; const z = p.s*clamp((F/p.d)/unit, .35, 1.5);
-      g.globalAlpha = .5*(1 - p.k)*(.55 + .45*Math.sin(t*.0015 + p.ph)); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); }
+      g.globalAlpha = .5*(1 - p.k)*(.55 + .45*Math.sin(t*.0015 + p.ph))*(IP < 1 ? p.ik : 1); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); }
     if(M > 0) for(const set of [dust, bdust]){ let lb = -1;
       for(const p of set){ if(!p.v || !p.k || (p.d >= dB) !== far) continue; const z = p.s*clamp((F/p.d)/unit, .45, 1.8)*1.5;
         if(p.bin !== lb){ g.fillStyle = BIN[p.bin]; lb = p.bin; }
-        g.globalAlpha = p.k*(.6 + .4*Math.sin(t*.0015 + p.ph)); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); } }
+        g.globalAlpha = p.k*(.6 + .4*Math.sin(t*.0015 + p.ph))*(IP < 1 ? p.ik : 1); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); } }
     g.fillStyle = "#fff";
     if(M < 1) for(const p of swirl){ if(!p.v || (p.d >= dB) !== far) continue; const z = p.s*clamp((F/p.d)/unit, .35, 1.5);
-      g.globalAlpha = .5*(1 - M)*(.6 + .4*Math.sin(t*.002 + p.ph)); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); }
+      g.globalAlpha = .5*(1 - M)*(.6 + .4*Math.sin(t*.002 + p.ph))*(IP < 1 ? p.ik : 1); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); }
     for(const p of ideas){ if(!p.v || (p.d >= dB) !== far) continue; const rel = clamp((F/p.d)/unit, .4, 3.2);
       const on = isLit(p.page), nb = born(p), r = (on ? 1.5 : 1.05)*rel*(p === hover ? 1.8 : 1)*(1 + nb*1.6);
       g.fillStyle = M > 0 && !on && p.k > .5 ? BIN[p.bin] : "#fff";
-      g.globalAlpha = (on ? .95 : .75)*(.75 + .25*Math.sin(t*.002 + p.ph))*p.al; g.beginPath(); g.arc(p.sx, p.sy, r, 0, 7); g.fill();
+      g.globalAlpha = (on ? .95 : .75)*(.75 + .25*Math.sin(t*.002 + p.ph))*p.al*(IP < 1 ? p.ik : 1); g.beginPath(); g.arc(p.sx, p.sy, r, 0, 7); g.fill();
       if(nb > .05){ g.globalAlpha = nb*.35; g.beginPath(); g.arc(p.sx, p.sy, r*3.5, 0, 7); g.fill(); } }
     for(const p of pageStars){ if(!p.v || (p.d >= dB) !== far) continue; const rel = clamp((F/p.d)/unit, .4, 3.2), on = isLit(p.n), nb = born(p);
       const r = (1.7 + Math.sqrt(deg(p.n))*.35)*rel*(p === hover || on ? 1.5 : 1)*(1 + nb);
       const gr = g.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,r*5); gr.addColorStop(0, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)");
-      g.globalAlpha = p.al; g.fillStyle = gr; g.beginPath(); g.arc(p.sx,p.sy,r*5,0,7); g.fill();
+      g.globalAlpha = p.al*(IP < 1 ? p.ik : 1); g.fillStyle = gr; g.beginPath(); g.arc(p.sx,p.sy,r*5,0,7); g.fill();
       g.fillStyle = "#fff"; g.beginPath(); g.arc(p.sx, p.sy, r, 0, 7); g.fill();
       if(on || nb > .05){ const ph = (t*.0006) % 1; g.globalAlpha = (1-ph)*.6; g.strokeStyle = "#fff"; g.lineWidth = 1; g.beginPath(); g.arc(p.sx,p.sy,r+3+ph*16,0,7); g.stroke(); }
     }
@@ -818,6 +853,7 @@ function frame(now){
   if(bh.v && M < .98) bhInfo = blackHole(bh.sx, bh.sy, bh.sc*Math.pow(1 - M, 1.6), t);
   g.globalCompositeOperation = "lighter"; dots(false);
   g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  if(IP < .45){ g.globalAlpha = 1 - ease3(IP/.45); g.fillStyle = "#050506"; g.fillRect(0,0,W,H); g.globalAlpha = 1; }
 
   // labels in space
   if(bhInfo){ $("bhPill").style.transform = `translate(${bh.sx}px,${bhInfo.bottom}px) translate(-50%,0)`; $("bhPill").style.opacity = 1 - M; $("bhPill").style.pointerEvents = M > .5 ? "none" : ""; } else $("bhPill").style.opacity = 0;
@@ -1116,6 +1152,7 @@ const linkify = t => esc(t).replace(/\[\[([^\]|]+)\]\]/g, (_, n) => NOTES[n] ? `
 function typer(el){
   let want = "", shown = 0, raf = 0, done = false;
   const step = () => {
+    if(!document.body.classList.contains("ready")){ raf = setTimeout(step, 120); return; }
     shown = RM ? want.length : Math.min(want.length, shown + Math.max(1, Math.round((want.length - shown)/40)));
     let t = want.slice(0, shown); const open = t.lastIndexOf("[["); if(open > t.lastIndexOf("]]")) t = t.slice(0, open);   // hide a half-typed link
     el.innerHTML = linkify(t);
@@ -1615,7 +1652,7 @@ Promise.resolve(window.claude?.use?.("desktop")).then(async d => {
 
 // ---------- go ----------
 let start = ""; try { start = decodeURIComponent(location.hash.slice(1)); } catch {}
-if(NOTES[start]) setTimeout(() => openNote(start), 800);
+if(NOTES[start]) setTimeout(() => openNote(start), RM ? 800 : INTRO_MS);
 requestAnimationFrame(frame);
 </script>
 </body>

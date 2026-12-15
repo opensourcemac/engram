@@ -55,27 +55,30 @@ It was built for a brain that Claude (Claude Code or claude.ai) reads and keeps 
 
 ## Quick start
 
-Needs Python 3.9+ and nothing else.
+One command, on a Mac or Linux with Python 3.9+:
 
 ```bash
-git clone https://github.com/Jackyg47/engram.git
+git clone https://github.com/Jackyg47/engram.git ~/engram && python3 ~/engram/setup.py
 ```
 
-```bash
-cd engram && python3 build.py
-```
+It asks three things, and Enter takes the suggestion each time: your first name, where your notes should live
+(`~/Brain`, or your Obsidian vault), and whether to connect Claude Code. Then it opens your brain.
 
-```bash
-open example-vault/brain.html
-```
+- **New folder**: you get a small starter brain to grow.
+- **Existing notes**: used as they are. Nothing in them is changed.
+- **Claude Code**: every session reads your brain and keeps it up to date as you work (new projects, releases,
+  decisions), and each session is logged to `Log/Sessions.md`.
 
-Build your own vault:
+Two optional commands, typed in Claude Code:
 
-```bash
-python3 build.py ~/path/to/your-vault
-```
+| Command | What it does |
+|---|---|
+| `/engram-publish` | Your brain as a private claude.ai page with Ask, Chat and Inbox, and as a Mac app |
+| `/engram-autoupdate` | A nightly task that files the day's work into your brain and refreshes the page |
 
-That writes `~/path/to/your-vault/brain.html`. Use `-o` to write it somewhere else.
+Run setup again any time; it only changes what it added. `python3 ~/engram/setup.py --uninstall` removes it from
+Claude Code and leaves your notes alone. Just want to look first? `python3 build.py` builds the example brain into
+`example-vault/brain.html`.
 
 ## Writing notes for it
 
@@ -94,48 +97,20 @@ Plain Markdown with `[[wikilinks]]`, like Obsidian. A few conventions light up m
 
 See [`example-vault`](example-vault) for a small vault that uses all of them.
 
-## Using it with Claude Code
+## What setup changes
 
-Tell Claude where the brain is, in `~/.claude/CLAUDE.md`:
+Everything setup adds is marked so it can be found and removed again:
 
-```markdown
-# Shared brain
-My brain vault is at `~/my-brain/`. At the start of a session, read `Home.md` there and follow
-`How Claude Uses This Brain.md`. After editing notes, run `python3 ~/engram/build.py ~/my-brain`.
-```
+- `~/.claude/CLAUDE.md`: a block between `<!-- engram:start -->` and `<!-- engram:end -->` that tells Claude where
+  your brain is and to keep it current. Anything else in the file is left as it is.
+- `~/.claude/settings.json`: a `SessionEnd` hook that runs `tools/log_session.py`. Your other settings and hooks
+  stay; the old file is kept as `settings.json.engram-bak`. When a session ends, the hook reads its transcript
+  and adds the title, what you asked, how it ended and which files changed to `Log/Sessions.md`, then rebuilds
+  `brain.html`. It uses no model and costs nothing, and strings that look like keys, tokens or email addresses
+  are blanked first.
+- `~/.claude/commands/`: `engram-publish.md` and `engram-autoupdate.md`.
 
-### Log every session
-
-Add a `SessionEnd` hook to `~/.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 -I ~/engram/tools/log_session.py --vault ~/my-brain 2>/dev/null || true",
-            "timeout": 60
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-When a session ends, the hook reads its transcript and adds the title, what you asked, how it ended and which
-files changed to `Log/Sessions.md`, then rebuilds `brain.html`. It uses no model and costs nothing.
-Strings that look like keys or tokens, and email addresses, are blanked before anything is written.
-
-### Keep it current
-
-A weekly scheduled task (Claude Code desktop or `/schedule`) can re-read your projects and update the notes.
-A prompt that works well: *"Read Home.md and How Claude Uses This Brain.md in ~/my-brain. Check what changed this
-week in my connected tools (GitHub, issue tracker, deployments) and in Log/Sessions.md. Update the project notes,
-Open Loops and Timeline with only what a source shows, never store secrets, then rebuild brain.html."*
+Prefer to do it by hand? Add the block and the hook yourself; `setup.py` shows exactly what goes in each.
 
 ## Ask, phone and Mac app
 
@@ -149,16 +124,18 @@ and three more things work, all on your own Claude account with no API key:
 ### 1. Publish it as a private claude.ai page
 
 In [Claude Code](https://docs.claude.com/en/docs/claude-code), signed in with your claude.ai account and with the
-Claude artifacts connector turned on, run this from the `engram` folder:
+Claude artifacts connector turned on, type:
 
-```bash
-claude "/publish ~/my-brain"
+```text
+/engram-publish
 ```
+
+(Without setup, run `claude "/publish ~/my-brain"` from the `engram` folder instead.)
 
 It builds `brain.html`, publishes it as a private page called Engram (or your `"title"`), turns on what the page
 needs (Claude, the desktop app, and any `"sources"`), and gives you the link. The page starts private: only you can
-open it. Run the same command after you change your notes and it updates the same page (it remembers the page in
-`~/my-brain/.engram-artifact.json`).
+open it. Run it again after you change your notes and it updates the same page (it remembers the page in
+`.engram-artifact.json` in your notes folder), or let `/engram-autoupdate` do it every night.
 
 ### 2. Ask it a question
 

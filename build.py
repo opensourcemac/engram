@@ -4,7 +4,7 @@
     python3 build.py [VAULT] [-o OUT]
 
 VAULT defaults to ./example-vault. OUT defaults to VAULT/brain.html.
-Optional VAULT/brain.json: {"name": "Ada", "title": "Ada's Brain", "order": ["Projects", "Log"]}.
+Optional VAULT/brain.json: {"name": "Ada", "order": ["Projects", "Log"]}; "title" (default "Engram") names the page and the desktop app.
 Also reports broken [[links]].
 """
 import argparse, base64, json, pathlib, re
@@ -49,7 +49,7 @@ def main():
 
     cfg_file = vault / "brain.json"
     cfg = json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else {}
-    cfg.setdefault("title", f"{cfg['name']}'s Brain" if cfg.get("name") else "Second Brain")
+    cfg.setdefault("title", "Engram")
 
     js = lambda v: json.dumps(v, ensure_ascii=False).replace("</", "<\\/")
     html = (ENGINE / "viewer.html").read_text(encoding="utf-8")

@@ -26,8 +26,9 @@ It was built for a brain that Claude (Claude Code or claude.ai) reads and keeps 
 - **Time travel**: press the clock and watch the galaxy grow from your first note to today. Stars are dated by
   `created:` frontmatter, dated table rows (like a timeline), dated `## YYYY-MM-DD` headings, and the pages that link to them.
 - **Ask your brain**: type a question in the dashboard and press Enter. When the page is opened as a
-  [claude.ai artifact](#ask-your-brain-on-claudeai), Claude answers from your notes, cites pages, and lights them up in the galaxy.
+  [claude.ai artifact](#ask-phone-and-mac-app), Claude answers from your notes, cites pages, and lights them up in the galaxy.
   Opened anywhere else, Ask shows the best-matching pages.
+- **Mac app with a hotkey**: install it from the Claude desktop app as Engram, then press ⌥⇧Space anywhere to ask.
 - **Session log** (optional): a Claude Code hook that adds a short summary of every session to `Log/Sessions.md`.
 - **Offline and private**: no server, no tracking, no network requests. Fonts and data are inlined.
 
@@ -67,7 +68,7 @@ Plain Markdown with `[[wikilinks]]`, like Obsidian. A few conventions light up m
 | `Log/Timeline.md` | a table whose first column is a date (`2 Jun`, `2026-06-02`) | Dates the pages each row links to |
 | `Me/Open Loops.md` | bullets under `## Needs attention` | "Coming up" in the greeting |
 | `Log/Sessions.md` | `## 2026-12-10 09:12 · Title` sections | "Newest conversation summaries" |
-| `brain.json` | vault root | `{"name": "Ada", "order": ["Me", "Projects"]}`: your name and the group order |
+| `brain.json` | vault root | `{"name": "Ada", "order": ["Me", "Projects"]}`: your name and the group order; add `"title"` to rename the page and app (default "Engram") |
 
 See [`example-vault`](example-vault) for a small vault that uses all of them.
 
@@ -114,18 +115,43 @@ A prompt that works well: *"Read Home.md and How Claude Uses This Brain.md in ~/
 week in my connected tools (GitHub, issue tracker, deployments) and in Log/Sessions.md. Update the project notes,
 Open Loops and Timeline with only what a source shows, never store secrets, then rebuild brain.html."*
 
-## Ask your brain on claude.ai
+## Ask, phone and Mac app
 
-Ask uses the claude.ai artifact runtime, so Claude answers with the viewer's own Claude account and no API key.
-Publish `brain.html` as a private artifact (for example by asking Claude Code with the artifacts connector to
-publish it) and give it the `sample` and `desktop` capabilities. It then works on your phone in the Claude app too.
+Open `brain.html` from a file and you get the galaxy, time travel and search. Publish it as a private page on claude.ai
+and three more things work, all on your own Claude account with no API key:
 
-From the Claude desktop app, press **Install app** on the Home panel to get your brain as its own Mac or Windows app.
-In the app, turn on the hotkey from the same place: **⌥⇧Space** (Alt+Shift+Space) brings it forward with the Ask box
-ready, and pressing it again hides it.
+- **Ask your brain**: Claude answers questions from your notes.
+- **Phone**: the same page opens in the Claude app on iPhone and Android.
+- **Mac or Windows app**: install it from the Claude desktop app, with its own window, Dock icon and a global hotkey.
 
-Questions go to Claude's quick tier, its smallest and fastest model, so answers start almost at once and use as little of
-your Claude usage as possible. Only the five best-matching pages and up to thirty matching lines are sent with each question.
+### 1. Publish it as a private claude.ai page
+
+In Claude Code with the Claude artifacts connector turned on, ask:
+
+> Publish ~/my-brain/brain.html as a private artifact called "Engram", then declare the `sample` and `desktop`
+> capabilities on it.
+
+The page starts private: only you can open it. Keep its link. After you rebuild, ask Claude Code to republish the
+same artifact, or add that step to a weekly scheduled task.
+
+### 2. Ask it a question
+
+Open the page, click **Home**, type a question in the box and press Enter. The first time, claude.ai asks
+**Give this artifact access?**: choose **Allow use of Claude**. The answer streams in with links to the pages it used,
+and **Show in the galaxy** flies to them.
+
+Questions go to Claude's quick tier, its smallest and fastest model, so answers start almost at once and use as little
+of your Claude usage as possible. Only the five best-matching pages and up to thirty matching lines are sent with each question.
+
+### 3. Install the Mac app
+
+1. Open the page in the **Claude desktop app** (from the Artifacts list, or the artifact pane beside a chat).
+2. Click **Install app** on the Home panel, or choose **Install as app** from the artifact's **⋯** menu, and confirm.
+   The app is called **Engram** (set `"title"` in `brain.json` to change it) and uses the black-hole icon.
+3. Open the app, click **Home**, then **Turn on ⌥⇧Space hotkey** and allow it.
+
+Now **⌥⇧Space** (Alt+Shift+Space on Windows) brings Engram forward with the Ask box ready, from anywhere.
+Press it again to hide it. The app always shows the latest version you published.
 
 ## Privacy
 

@@ -8,6 +8,8 @@
 
 <p align="center"><a href="https://jackyg47.github.io/engram/"><b>Try the live demo →</b></a></p>
 
+<p align="center"><a href="https://www.buymeacoffee.com/opensourcemac"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a></p>
+
 <p align="center"><img src="assets/demo.gif" width="800" alt="Engram showing an example brain: the opening intro, a turning galaxy of notes around a black hole that bends the starlight behind it, time travel replaying how the notes grew, the stars pouring into a rainbow brain with a spine, a page, and the Home dashboard"></p>
 
 ---
@@ -197,3 +199,7 @@ Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Fo
 ## License
 
 [MIT](LICENSE)
+
+## Support
+
+Engram is free and made for fun. If it's useful to you, you can [buy me a coffee](https://www.buymeacoffee.com/opensourcemac).

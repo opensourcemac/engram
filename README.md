@@ -8,7 +8,7 @@
 
 <p align="center"><a href="https://jackyg47.github.io/engram/"><b>Try the live demo →</b></a></p>
 
-<p align="center"><img src="assets/demo.gif" width="800" alt="Engram showing an example brain: a turning galaxy of notes around a black hole, time travel replaying how the notes grew, the stars pouring into a rainbow brain, a page with its prompt box, and the Home dashboard"></p>
+<p align="center"><img src="assets/demo.gif" width="800" alt="Engram showing an example brain: the opening intro, a turning galaxy of notes around a black hole that bends the starlight behind it, time travel replaying how the notes grew, the stars pouring into a rainbow brain with a spine, a page, and the Home dashboard"></p>
 
 ---
 
@@ -21,8 +21,8 @@ It was built for a brain that Claude (Claude Code or claude.ai) reads and keeps 
 ## Features
 
 - **Galaxy view**: drag to orbit, scroll to zoom, click a star to read its page, click a group to fly into it.
-- **Brain view**: press **Brain** (or `B`) and the stars pour into the shape of a brain, lit in a rainbow from
-  front to back. Each group takes a lobe, each page a patch of it. Press **Galaxy** to go back; Engram remembers your choice.
+- **Brain view**: press **Brain** (or `B`) and the stars pour into the shape of a brain with a spine, lit in a rainbow from
+  front to back, with signals climbing the spine and pathways firing across it. Each group takes a lobe, each page a patch of it. Press **Galaxy** to go back; Engram remembers your choice.
 - **Inbox**: bring things into your brain without filing them yourself. Claude reads new Claude Code sessions
   (straight from `Log/Sessions.md` in the app), anything you paste (a claude.ai or ChatGPT chat, notes, an article)
   and your connected apps, then proposes up to four changes, including new pages. You check every line and save or

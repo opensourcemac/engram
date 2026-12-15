@@ -25,6 +25,9 @@ It was built for a brain that Claude (Claude Code or claude.ai) reads and keeps 
   (straight from `Log/Sessions.md` in the app), anything you paste (a claude.ai or ChatGPT chat, notes, an article)
   and your connected apps, then proposes up to four changes, including new pages. You check every line and save or
   skip each one.
+  In the desktop app, Claude Code sessions file themselves: Engram checks `Sessions.md` once a minute, and when a
+  session has ended a small addition to an existing page (new lines only, at most six) is saved at once and listed
+  with an **Undo**; anything bigger waits in the Inbox. Untick **file automatically** to review everything yourself.
 - **Home dashboard**: page, idea and link counts, pages updated per day, ideas by group, most connected pages,
   recent activity and the newest session summaries.
 - **Greeting**: it greets you by the day and time and, on claude.ai or in the app, Claude types out a short briefing:

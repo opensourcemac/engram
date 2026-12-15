@@ -19,6 +19,12 @@ It was built for a brain that Claude (Claude Code or claude.ai) reads and keeps 
 ## Features
 
 - **Galaxy view**: drag to orbit, scroll to zoom, click a star to read its page, click a group to fly into it.
+- **Brain view**: press **Brain** (or `B`) and the stars pour into the shape of a brain. Each group takes a lobe
+  with its own colour, each page a patch of it. Press **Galaxy** to go back; Engram remembers your choice.
+- **Inbox**: bring things into your brain without filing them yourself. Claude reads new Claude Code sessions
+  (straight from `Log/Sessions.md` in the app), anything you paste (a claude.ai or ChatGPT chat, notes, an article)
+  and your connected apps, then proposes up to four changes, including new pages. You check every line and save or
+  skip each one.
 - **Home dashboard**: page, idea and link counts, pages updated per day, ideas by group, most connected pages,
   recent activity and the newest session summaries.
 - **Greeting**: it greets you by the day and time and, on claude.ai or in the app, Claude types out a short briefing:
@@ -79,6 +85,7 @@ Plain Markdown with `[[wikilinks]]`, like Obsidian. A few conventions light up m
 | `Me/Open Loops.md` | bullets under `## Needs attention` | "Coming up" in the greeting |
 | `Log/Sessions.md` | `## 2026-12-10 09:12 · Title` sections | "Newest conversation summaries" |
 | `brain.json` | vault root | `{"name": "Ada", "order": ["Me", "Projects"]}`: your name and the group order; add `"title"` to rename the page and app (default "Engram") |
+| `brain.json` `"sources"` | `[{"label": "Linear issues", "server": "Linear", "tool": "list_issues", "input": {}}]` | Connected apps in the Inbox. `server` is the connector's name on claude.ai; the published page must also declare it (`capabilities: {mcp: {servers: [{server, tools}]}}`) |
 
 See [`example-vault`](example-vault) for a small vault that uses all of them.
 

@@ -226,6 +226,7 @@ body.focus .brandline{display:none}
   <div id="dashBody"></div>
 </div></div>
 
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["shortcuts"]}</script>
 <script>
 const CFG = /*CONFIG*/{};
 const NOTES = /*DATA*/{};
@@ -814,9 +815,44 @@ document.addEventListener("click", e => {
   if(list.length === 1) flyTo(pageOf[list[0]], 420);
   else if(list.length){ const c = list.reduce((a, n) => ({x:a.x + pageOf[n].x/list.length, y:a.y + pageOf[n].y/list.length, z:a.z + pageOf[n].z/list.length}), {x:0,y:0,z:0}); flyTo(c, 760); }
 });
-// installable as a desktop app from the Claude desktop app
+// ---------- desktop app ----------
+// In the Claude desktop app the page can be installed as its own Mac or Windows app. There a global hotkey
+// brings the brain forward with the Ask box ready; elsewhere the Home panel offers to install or open the app.
+const HOTKEY = "Alt+Shift+Space", HOTKEY_LABEL = /Mac/.test(navigator.platform) ? "⌥⇧Space" : "Alt+Shift+Space";
+function askNow(){ closeAll(); openDash(); setTimeout(() => $("dq").focus(), 60); }
+async function dockIcon(d){
+  const img = new Image(); img.src = document.querySelector(".logo").src; await img.decode();
+  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  g.fillStyle = "#050506"; g.fillRect(0, 0, 256, 256); g.drawImage(img, 40, 40, 176, 176);
+  return d.app.dock.setIcon(c.toDataURL("image/png"));
+}
+async function hotkeyOn(d){
+  const ok = await d.globalShortcut.register(HOTKEY, () => {
+    if(document.hasFocus() && $("dash").classList.contains("open")) d.window.hide();
+    else { d.window.show(); askNow(); }
+  });
+  $("install").hidden = !!ok;
+  if(!ok) $("install").textContent = "Hotkey is taken";
+}
 Promise.resolve(window.claude?.use?.("desktop")).then(async d => {
-  if(d?.install && await d.install.state() === "available"){ $("install").hidden = false; $("install").onclick = () => d.install.request(); }
+  if(!d) return;
+  const btn = $("install");
+  if(d.globalShortcut){   // running as the installed app
+    dockIcon(d).catch(() => {});
+    const st = await d.permissions.state("shortcuts");
+    if(st === "granted") return hotkeyOn(d);
+    if(st === "unavailable") return;
+    btn.hidden = false; btn.textContent = st === "denied" ? "Allow hotkey" : `Turn on ${HOTKEY_LABEL} hotkey`;
+    btn.onclick = () => (st === "denied" ? d.permissions.manage() : hotkeyOn(d)).catch(e => { btn.textContent = "Hotkey not allowed"; console.warn(e); });
+    return;
+  }
+  const offer = state => {
+    const open = state === "installed" && d.install.open;
+    if(!(open || state === "available")){ btn.hidden = true; return; }
+    btn.hidden = false; btn.textContent = open ? "Open app" : "Install app";
+    btn.onclick = () => d.install[open ? "open" : "request"]().then(r => r !== "opened" && r !== "cancelled" && offer(r === "installed" ? "installed" : r)).catch(() => {});
+  };
+  offer(await d.install.state());
 }).catch(() => {});
 
 // ---------- go ----------

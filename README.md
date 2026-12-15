@@ -118,7 +118,11 @@ Open Loops and Timeline with only what a source shows, never store secrets, then
 
 Ask uses the claude.ai artifact runtime, so Claude answers with the viewer's own Claude account and no API key.
 Publish `brain.html` as a private artifact (for example by asking Claude Code with the artifacts connector to
-publish it) and give it the `sample` capability. From the Claude desktop app the same artifact can be installed as an app.
+publish it) and give it the `sample` and `desktop` capabilities. It then works on your phone in the Claude app too.
+
+From the Claude desktop app, press **Install app** on the Home panel to get your brain as its own Mac or Windows app.
+In the app, turn on the hotkey from the same place: **⌥⇧Space** (Alt+Shift+Space) brings it forward with the Ask box
+ready, and pressing it again hides it.
 
 Only the five best-matching pages and up to thirty matching lines are sent with each question.
 

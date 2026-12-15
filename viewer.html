@@ -535,6 +535,15 @@ for(const k in gpos) gposG[k] = {...gpos[k]};
   var freePts = free;
 }
 for(const p of [...ideas, ...Object.values(pageOf)]){ p.G = {x:p.x, y:p.y, z:p.z}; p.B ??= {...p.G}; p.st = rB(); }
+// the brain is lit in a rainbow that runs from the front (orange) over the top to the back (pink)
+const RAINBOW = [[255,112,48],[255,186,40],[196,236,52],[84,232,120],[46,222,214],[60,170,255],[110,120,255],[176,100,255],[240,96,220],[255,92,150]];
+const NBIN = 36, BIN = Array.from({length:NBIN}, (_, i) => { const u = i/(NBIN-1)*(RAINBOW.length-1), a = RAINBOW[Math.floor(u)], b = RAINBOW[Math.min(RAINBOW.length-1, Math.floor(u)+1)], f = u - Math.floor(u);
+  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v)*f)).join(",")})`; });
+const binOf = (x, y, z) => { const u = clamp((.95 - z/BR)/1.9 + (y/BR)*.12 + (x/BR)*.05, 0, 1); return Math.round(u*(NBIN-1)); };
+for(const p of [...ideas, ...Object.values(pageOf)]) p.bin = binOf(p.B.x, p.B.y, p.B.z);
+// extra dots that exist only in the brain, so it reads as a dense shape
+const bdust = Array.from({length:9000}, () => { const q = brainPoint(rB), x = q.x*BR, y = q.y*BR, z = q.z*BR, a = rB()*6.283, r = 260 + rB()*420;
+  return {bx:x, by:y, bz:z, gx:Math.cos(a)*r, gy:gauss(rB)*90, gz:Math.sin(a)*r, st:rB(), s:.5 + rB()*.8, ph:rB()*7, bin:binOf(x, y, z)}; }).sort((a, b) => a.bin - b.bin);
 pageStars.forEach(p => ideas.filter(i => i.page === p.n).slice(0,1).forEach(i => cons.push([p, i])));
 const seen = new Set(), links = [];
 for(const n of names) for(const m of NOTES[n].links){ const k = [n,m].sort().join("\u0001"); if(!seen.has(k) && NOTES[m]){ seen.add(k); links.push([pageOf[n], pageOf[m]]); } }
@@ -548,8 +557,8 @@ const dustLines = [];
     for(let j = 0; j < pick.length; j++){ if(i === j) continue; const d = (P[i][0]-P[j][0])**2 + (P[i][1]-P[j][1])**2 + (P[i][2]-P[j][2])**2; if(d < bd){ bd = d; best = j; } }
     if(best > i || (best >= 0 && R0() < .35)) dustLines.push([pick[i], pick[best]]); } }
 dust.forEach((d, i) => { const q = freePts.length ? freePts[i % freePts.length] : brainPoint(rB), b = brainDust(q);
-  d.bx = b.x + (i >= freePts.length ? gauss(rB)*4 : 0); d.by = b.y; d.bz = b.z; d.f = b.f; d.st = rB(); });
-dust.sort((a, b) => (a.f || "").localeCompare(b.f || ""));
+  d.bx = b.x + (i >= freePts.length ? gauss(rB)*4 : 0); d.by = b.y; d.bz = b.z; d.f = b.f; d.st = rB(); d.bin = binOf(d.bx, d.by, d.bz); });
+dust.sort((a, b) => a.bin - b.bin);
 const swirl = Array.from({length:1100}, () => { const r = 40 + Math.pow(R0(), 1.5)*120; return {r, th:R0()*6.28, y:gauss(R0)*2.5, s:.4+R0()*.7, ph:R0()*7, w:.22*Math.pow(60/r, 1.3)}; });
 const comets = Array.from({length:14}, () => ({R:.42 + R0()*.5, k:.86 + R0()*.14, tilt:(R0()-.5)*.5, p:R0()*6.28, sp:(.06 + R0()*.1)*(R0() < .5 ? -1 : 1), len:.35 + R0()*.75, a:.35 + R0()*.5}));
 const bgStars = Array.from({length:380}, () => ({x:R0(), y:R0(), s:R0()*1.1+.2, a:R0()*.4+.05, ph:R0()*7}));
@@ -731,7 +740,6 @@ function frame(now){
     for(const f in gposB){ const a = gposG[f] || gposG.Core, b = gposB[f], k = ease(M); gpos[f] = {x:a.x + (b.x - a.x)*k, y:a.y + (b.y - a.y)*k, z:a.z + (b.z - a.z)*k}; }
   }
   morphWas = M;
-  const tintOf = (f, k) => { const c = gtint[f]; return !c || k <= 0 ? "#fff" : `rgb(${c.split(",").map(v => Math.round(255 + (v - 255)*k)).join(",")})`; };
 
   g.setTransform(dpr,0,0,dpr,0,0); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
   g.fillStyle = "#050506"; g.fillRect(0,0,W,H);
@@ -760,6 +768,7 @@ function frame(now){
   for(const p of swirl){ const a = p.th + t*.001*p.w; proj(Math.cos(a)*p.r, p.y, Math.sin(a)*p.r, p); }
   for(const p of dust){ const a = p.th + t*.001*p.w, gx = Math.cos(a)*p.r, gz = Math.sin(a)*p.r;
     if(M > 0){ const k = kOf(p); p.k = k; proj(gx + (p.bx - gx)*k, p.y + (p.by - p.y)*k, gz + (p.bz - gz)*k, p); } else { p.k = 0; proj(gx, p.y, gz, p); } }
+  if(M > 0) for(const p of bdust){ const k = kOf(p); p.k = k; if(!k){ p.v = 0; continue; } proj(p.gx + (p.bx - p.gx)*k, p.gy + (p.by - p.gy)*k, p.gz + (p.bz - p.gz)*k, p); }
   for(const p of ideas){ proj(p.x, p.y, p.z, p); p.al = vis(p); if(!p.al) p.v = 0; }
   for(const p of pageStars){ proj(p.x, p.y, p.z, p); p.al = vis(p); if(!p.al) p.v = 0; }
   const lit = hover ? (hover.page || hover.n) : selected, isLit = n => n === lit || askLit.has(n);
@@ -779,23 +788,26 @@ function frame(now){
     g.beginPath(); g.moveTo(a.sx,a.sy); g.lineTo(b.sx,b.sy); g.stroke(); }
 
   const dots = (far) => {
-    g.fillStyle = "#fff"; let lastF = null, lastK = -1;
-    for(const p of dust){ if(!p.v || (p.d >= dB) !== far) continue; const z = p.s*clamp((F/p.d)/unit, .35, 1.5)*(1 + p.k*.6);
-      if(M > 0){ const kk = Math.round(p.k*8)/8; if(p.f !== lastF || kk !== lastK){ g.fillStyle = tintOf(p.f, kk); lastF = p.f; lastK = kk; } }
-      g.globalAlpha = (.5 + .4*p.k)*(.55 + .45*Math.sin(t*.0015 + p.ph)); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); }
+    g.fillStyle = "#fff";
+    if(M < 1) for(const p of dust){ if(!p.v || (p.d >= dB) !== far || p.k >= 1) continue; const z = p.s*clamp((F/p.d)/unit, .35, 1.5);
+      g.globalAlpha = .5*(1 - p.k)*(.55 + .45*Math.sin(t*.0015 + p.ph)); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); }
+    if(M > 0) for(const set of [dust, bdust]){ let lb = -1;
+      for(const p of set){ if(!p.v || !p.k || (p.d >= dB) !== far) continue; const z = p.s*clamp((F/p.d)/unit, .45, 1.8)*1.5;
+        if(p.bin !== lb){ g.fillStyle = BIN[p.bin]; lb = p.bin; }
+        g.globalAlpha = p.k*(.6 + .4*Math.sin(t*.0015 + p.ph)); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); } }
     g.fillStyle = "#fff";
     if(M < 1) for(const p of swirl){ if(!p.v || (p.d >= dB) !== far) continue; const z = p.s*clamp((F/p.d)/unit, .35, 1.5);
       g.globalAlpha = .5*(1 - M)*(.6 + .4*Math.sin(t*.002 + p.ph)); g.fillRect(p.sx - z/2, p.sy - z/2, z, z); }
     for(const p of ideas){ if(!p.v || (p.d >= dB) !== far) continue; const rel = clamp((F/p.d)/unit, .4, 3.2);
       const on = isLit(p.page), nb = born(p), r = (on ? 1.5 : 1.05)*rel*(p === hover ? 1.8 : 1)*(1 + nb*1.6);
-      g.fillStyle = M > 0 && !on ? tintOf(NOTES[p.page].folder, p.k*.9) : "#fff";
+      g.fillStyle = M > 0 && !on && p.k > .5 ? BIN[p.bin] : "#fff";
       g.globalAlpha = (on ? .95 : .75)*(.75 + .25*Math.sin(t*.002 + p.ph))*p.al; g.beginPath(); g.arc(p.sx, p.sy, r, 0, 7); g.fill();
       if(nb > .05){ g.globalAlpha = nb*.35; g.beginPath(); g.arc(p.sx, p.sy, r*3.5, 0, 7); g.fill(); } }
     for(const p of pageStars){ if(!p.v || (p.d >= dB) !== far) continue; const rel = clamp((F/p.d)/unit, .4, 3.2), on = isLit(p.n), nb = born(p);
       const r = (1.7 + Math.sqrt(deg(p.n))*.35)*rel*(p === hover || on ? 1.5 : 1)*(1 + nb);
       const gr = g.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,r*5); gr.addColorStop(0, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)");
       g.globalAlpha = p.al; g.fillStyle = gr; g.beginPath(); g.arc(p.sx,p.sy,r*5,0,7); g.fill();
-      g.fillStyle = M > 0 && !on ? tintOf(p.f, p.k*.5) : "#fff"; g.beginPath(); g.arc(p.sx, p.sy, r, 0, 7); g.fill();
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(p.sx, p.sy, r, 0, 7); g.fill();
       if(on || nb > .05){ const ph = (t*.0006) % 1; g.globalAlpha = (1-ph)*.6; g.strokeStyle = "#fff"; g.lineWidth = 1; g.beginPath(); g.arc(p.sx,p.sy,r+3+ph*16,0,7); g.stroke(); }
     }
   };

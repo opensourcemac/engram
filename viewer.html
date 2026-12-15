@@ -154,6 +154,17 @@ body.focus .brandline{display:none}
 #doc ul,#doc ol{padding-left:18px}#doc li{margin:3px 0}#doc li::marker{color:var(--faint)}
 #doc a{color:#fff;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}
 #doc a:hover{text-decoration-color:#fff}
+#editF{display:flex;gap:6px;margin-top:22px;border:1px solid var(--line2);border-radius:12px;padding:4px 4px 4px 12px;background:rgba(255,255,255,.02)}
+#editF:focus-within{border-color:#4a4c52}
+#eq{flex:1;border:0;background:none;color:var(--ink);font:13px var(--font);outline:none;min-width:0}
+#eq::placeholder{color:var(--faint)}
+#eprev{margin-top:10px;font-size:12px;color:var(--dim)}
+.diff{border:1px solid var(--line2);border-radius:10px;overflow:hidden;font:11.5px/1.5 var(--mono);margin:8px 0}
+.diff div{padding:1px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.diff .add{background:rgba(52,211,153,.1);color:#9ff0cf}.diff .add::before{content:"+ ";color:var(--green)}
+.diff .del{background:rgba(240,90,70,.1);color:#f3a99c;text-decoration:line-through;text-decoration-color:rgba(243,169,156,.4)}.diff .del::before{content:"− ";color:#f06a50}
+.diff .gap{color:var(--faint)}
+.eacts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #doc table{border-collapse:collapse;width:100%;font-size:12px;margin:8px 0}
 #doc th,#doc td{border-bottom:1px solid var(--line);padding:6px 8px 6px 0;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 #doc th{color:var(--dim);font-weight:500}
@@ -282,6 +293,18 @@ body.focus .brandline{display:none}
 <script>
 const CFG = /*CONFIG*/{};
 const NOTES = /*DATA*/{};
+// Edits saved from the desktop app are written to the note files at once; until the page is published again they
+// are kept here too, so the galaxy shows them. An edit is dropped once the published page already has it.
+const EDITS_KEY = "engram.edits." + (CFG.title || "");
+const linksOf = (b, self) => [...new Set([...b.replace(/`[^`]*`/g, "").matchAll(/\[\[([^\]|]+)/g)].map(m => m[1]))].filter(t => t in NOTES && t !== self).sort();
+try {
+  const ed = JSON.parse(localStorage.getItem(EDITS_KEY) || "{}");
+  for(const [n, e] of Object.entries(ed)){
+    if(NOTES[n] && NOTES[n].body === e.base){ NOTES[n].body = e.body; NOTES[n].meta = {...NOTES[n].meta, updated: e.updated}; NOTES[n].links = linksOf(e.body, n); }
+    else delete ed[n];
+  }
+  localStorage.setItem(EDITS_KEY, JSON.stringify(ed));
+} catch {}
 const ORDER = ["Core", ...(CFG.order || [])];
 const names = Object.keys(NOTES), $ = id => document.getElementById(id);
 const folders = [...ORDER, ...names.map(n => NOTES[n].folder).sort()].filter((f,i,a) => a.indexOf(f) === i && names.some(n => NOTES[n].folder === f));
@@ -724,7 +747,8 @@ function openNote(n){
   $("docbody").innerHTML = `<div class="crumb">${esc(note.folder)} · ${pageOf[n].count} ideas · ${out.length} out · ${back[n].length} in</div>`
     + (/^# /.test(note.body) ? "" : `<h1>${esc(n)}</h1>`) + markdown(note.body)
     + (out.length ? `<h2>Links to</h2>${chips(out)}` : "") + (back[n].length ? `<h2>Linked from</h2>${chips(back[n])}` : "")
-    + `<div class="meta">Updated ${esc(note.meta.updated||"—")} · Sources: ${esc(note.meta.sources||"none")}</div>`;
+    + `<div class="meta">Updated ${esc(note.meta.updated||"—")} · Sources: ${esc(note.meta.sources||"none")}</div>`
+    + `<form id="editF" autocomplete="off"><input id="eq" placeholder="Add or remove something on this page…" aria-label="Change this page"><button class="pill">Go</button></form><div id="eprev"></div>`;
   $("dash").classList.remove("open"); openPanel("doc"); $("doc").scrollTop = 0;
   selected = n; $("greet").classList.add("hide");
   if(n !== "Home") flyTo(pageOf[n], 360);
@@ -1053,6 +1077,90 @@ $("cq").addEventListener("input", () => { $("cq").style.height = ""; $("cq").sty
 $("log").addEventListener("click", e => {
   const s = e.target.closest("[data-sug]"); if(s){ send(s.dataset.sug); return; }
   if(e.target.closest("[data-n]")) $("chat").classList.remove("open");   // the page opens behind; Chat brings the talk back
+});
+
+// ---------- edit a page with a prompt ----------
+// Claude rewrites the open page as asked; you see exactly which lines change and save or discard. In the desktop
+// app with full access, Save writes the note file (frontmatter kept, `updated:` set to today) and rebuilds brain.html.
+function lineDiff(a, b){
+  const A = a.split("\n"), B = b.split("\n"), m = A.length, n = B.length, L = Array.from({length: m + 1}, () => new Int32Array(n + 1));
+  for(let i = m - 1; i >= 0; i--) for(let j = n - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i+1][j+1] + 1 : Math.max(L[i+1][j], L[i][j+1]);
+  const out = []; let i = 0, j = 0;
+  while(i < m || j < n){
+    if(i < m && j < n && A[i] === B[j]){ out.push(["same", A[i]]); i++; j++; }
+    else if(j < n && (i >= m || L[i][j+1] >= L[i+1][j])) out.push(["add", B[j++]]);
+    else out.push(["del", A[i++]]);
+  }
+  return out;
+}
+function diffHtml(d){
+  const keep = d.map((x, k) => x[0] !== "same" || d.slice(Math.max(0, k - 1), k + 2).some(y => y[0] !== "same"));
+  let html = "", gap = false;
+  d.forEach((x, k) => { if(keep[k]){ html += `<div class="${x[0]}">${esc(x[1]) || " "}</div>`; gap = false; } else if(!gap){ html += `<div class="gap">⋯</div>`; gap = true; } });
+  return `<div class="diff">${html}</div>`;
+}
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+let editAbort = null, proposal = null;
+async function proposeEdit(n, want){
+  const prev = $("eprev"), sample = await sampler();
+  if(!sample){ prev.textContent = "Changing pages needs Claude: open Engram on claude.ai or as its desktop app."; return; }
+  editAbort?.abort(); editAbort = new AbortController();
+  prev.innerHTML = `<span class="typing">Rewriting ${esc(n)}</span>`;
+  const prompt = `You edit one page of a person's Markdown notes. Apply the change they ask for and nothing else: keep every other line exactly as it is, keep the style (short plain sentences, "- " bullets, tables), and keep [[wikilinks]]; link other pages as [[Page Name]] only when they exist. Never write passwords, API keys, tokens, card or ID numbers. If the request is unclear or would remove most of the page, make the smallest sensible change.
+Reply with ONLY the complete new page in Markdown, starting with its "# " title line. No code fences, no comments.
+
+Pages that exist: ${names.join(", ")}.
+
+Change requested: ${want}
+
+Current page "${n}":
+${NOTES[n].body}`;
+  try {
+    const r = await sample(prompt, {modelTier: "quick", cache: false, signal: editAbort.signal});
+    const body = r.text.replace(/^```[a-z]*\n?/i, "").replace(/\n?```\s*$/, "").trim();
+    if(r.truncated || body.length < NOTES[n].body.length*.3){ prev.textContent = "That came back incomplete, so nothing changed. Try a smaller change."; return; }
+    const d = lineDiff(NOTES[n].body, body);
+    if(!d.some(x => x[0] !== "same")){ prev.textContent = "Claude didn't change anything. Try saying it differently."; return; }
+    proposal = {n, base: NOTES[n].body, body};
+    const canSave = !!D?.fs;
+    prev.innerHTML = diffHtml(d) + `<div class="eacts">${canSave ? `<button class="pill" id="eSave">Save</button>` : `<button class="pill" id="eCopy">Copy page</button>`}<button class="pill" id="eDrop">Discard</button><span>${canSave ? "" : "Saving to your notes works in the Engram desktop app."}</span></div>`;
+  } catch(e){
+    if(e.code !== "cancelled") prev.textContent = e.code === "rate_limited" ? "Claude is busy or you've reached a usage limit. Try again in a bit." : "That didn't work. Try again.";
+  }
+}
+async function saveEdit(){
+  const {n, base, body} = proposal, prev = $("eprev");
+  if(NOTES[n].body !== base){ prev.textContent = "The page changed meanwhile. Ask again."; return; }
+  const file = CFG.vault.replace(/\/$/, "") + "/" + NOTES[n].path;
+  prev.textContent = "Saving…";
+  try {
+    const old = await D.fs.readFile(file, "utf8");
+    const fm = old.match(/^---\n[\s\S]*?\n---\n/);
+    let head = fm ? fm[0] : `---\nupdated: ${today()}\n---\n`;
+    head = /\nupdated:/.test(head) ? head.replace(/\nupdated:[^\n]*/, `\nupdated: ${today()}`) : head.replace(/\n---\n$/, `\nupdated: ${today()}\n---\n`);
+    await D.fs.writeFile(file, head + "\n" + body + "\n", "utf8");
+  } catch(e){
+    prev.textContent = /EPERM/.test(e.message) ? "Engram isn't allowed to change files. Allow full access for Engram in the Claude desktop app, then try again." : "Couldn't save: " + e.message;
+    return;
+  }
+  // show it now, and keep it until the published page catches up
+  const ed = JSON.parse(localStorage.getItem(EDITS_KEY) || "{}"); ed[n] = {base: ed[n]?.base ?? base, body, updated: today()};
+  try { localStorage.setItem(EDITS_KEY, JSON.stringify(ed)); } catch {}
+  NOTES[n].body = body; NOTES[n].meta = {...NOTES[n].meta, updated: today()}; NOTES[n].links = linksOf(body, n);
+  proposal = null; openNote(n);
+  $("eprev").textContent = "Saved to " + NOTES[n].path + ". Reload Engram to see it in the galaxy.";
+  D.childProcess.exec(`python3 -I ${shq(CFG.engine + "/build.py")} ${shq(CFG.vault)}`, {timeout: 60000}).catch(() => {});
+}
+document.addEventListener("submit", e => {
+  if(e.target.id !== "editF") return;
+  e.preventDefault(); const q = $("eq").value.trim(); if(q && selected) proposeEdit(selected, q);
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("#eSave, #eDrop, #eCopy"); if(!b) return;
+  if(b.id === "eDrop"){ proposal = null; $("eprev").innerHTML = ""; }
+  else if(b.id === "eSave") saveEdit();
+  else navigator.clipboard.writeText(proposal.body).then(() => b.textContent = "Copied", () => b.textContent = "Couldn't copy");
 });
 
 // ---------- build bar ----------

@@ -27,7 +27,7 @@ def load(vault):
                 meta[k.strip()] = v.strip().strip("[]")
             text = text[m.end():]
         folder = rel.parent.as_posix()
-        notes[f.stem] = {"folder": "Core" if folder == "." else folder, "body": text.strip(), "meta": meta}
+        notes[f.stem] = {"folder": "Core" if folder == "." else folder, "body": text.strip(), "meta": meta, "path": rel.as_posix()}
     return notes
 
 
@@ -50,6 +50,8 @@ def main():
     cfg_file = vault / "brain.json"
     cfg = json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else {}
     cfg.setdefault("title", "Engram")
+    # where the notes and the engine live, so the desktop app can save edits and rebuild
+    cfg["vault"], cfg["engine"] = str(vault), str(ENGINE)
 
     js = lambda v: json.dumps(v, ensure_ascii=False).replace("</", "<\\/")
     html = (ENGINE / "viewer.html").read_text(encoding="utf-8")

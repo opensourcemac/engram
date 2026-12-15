@@ -24,6 +24,10 @@ It was built for a brain that Claude (Claude Code or claude.ai) reads and keeps 
 - **Greeting**: it greets you by the day and time and, on claude.ai or in the app, Claude types out a short briefing:
   what changed, recent sessions, something you learned and what needs doing next. "Coming up" reads the
   `Needs attention` list in `Open Loops.md`. Pages that changed since your last visit pulse in the galaxy.
+- **Change a page with a prompt**: open any page and type what to add or remove ("add Pong to the list",
+  "remove the lisso line"). Claude rewrites the page and shows exactly which lines change; nothing is saved until
+  you press **Save**. Saving writes the Markdown file (frontmatter kept, `updated:` set to today) and needs the
+  Engram desktop app with full access; elsewhere you can copy the new page instead.
 - **Chat**: a conversation with your notes. Claude searches and opens pages itself, cites them, and helps you work
   things out. Tick **think** for a bigger model on harder questions.
 - **Time travel**: press the clock and watch the galaxy grow from your first note to today. Stars are dated by

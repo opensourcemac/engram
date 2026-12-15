@@ -6,7 +6,7 @@
 
 <p align="center"><sub><i>engram</i>: the trace a memory leaves in the brain.</sub></p>
 
-<p align="center"><a href="https://jackyg47.github.io/engram/"><b>Try the live demo →</b></a></p>
+<p align="center"><a href="https://opensourcemac.github.io/engram/"><b>Try the live demo →</b></a></p>
 
 <p align="center"><a href="https://www.buymeacoffee.com/opensourcemac"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a></p>
 
@@ -60,7 +60,7 @@ It was built for a brain that Claude (Claude Code or claude.ai) reads and keeps 
 One command, on a Mac or Linux with Python 3.9+:
 
 ```bash
-git clone https://github.com/Jackyg47/engram.git ~/engram && python3 ~/engram/setup.py
+git clone https://github.com/opensourcemac/engram.git ~/engram && python3 ~/engram/setup.py
 ```
 
 It asks three things, and Enter takes the suggestion each time: your first name, where your notes should live
@@ -189,7 +189,7 @@ full, so share it only with people who may read all of them. `.gitignore` keeps 
 ## Contributing
 
 Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). For security problems, see
-[SECURITY.md](SECURITY.md). The [live demo](https://jackyg47.github.io/engram/) is `docs/index.html`, built with
+[SECURITY.md](SECURITY.md). The [live demo](https://opensourcemac.github.io/engram/) is `docs/index.html`, built with
 `python3 build.py --demo -o docs/index.html`.
 
 ## Credits

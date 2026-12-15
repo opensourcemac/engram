@@ -6,7 +6,7 @@ no build step, no dependencies beyond Python 3.
 ## Run it locally
 
 ```bash
-git clone https://github.com/Jackyg47/engram.git
+git clone https://github.com/opensourcemac/engram.git
 cd engram
 python3 build.py              # builds example-vault/brain.html from Ada's example notes
 open example-vault/brain.html

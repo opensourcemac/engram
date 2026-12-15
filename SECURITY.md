@@ -20,6 +20,6 @@ apart from the undoable small additions above.
 ## Reporting a vulnerability
 
 Please do not open a public issue. Use GitHub's private
-[security advisory form](https://github.com/Jackyg47/engram/security/advisories/new) with steps to reproduce, using
+[security advisory form](https://github.com/opensourcemac/engram/security/advisories/new) with steps to reproduce, using
 the example vault rather than real notes. You'll get a reply as soon as possible, and a fix will be credited to you
 unless you'd rather not.
